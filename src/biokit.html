@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anubidya BioKit</title>
+<meta name="claude:search" content="A pocket lab toolkit for biology students and researchers. Calculate solution recipes and dilutions, count colonies from a plate photo, analyse DNA and primers, follow cited lab protocols, and explore mutations, inheritance, bacterial growth and quizzes. A smart box reads typed requests and fills in the right tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Bench notebook; each tool takes the colour of a lab stain. Layout: smart box, tabs, work + result */
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--ink:#17142b;--mute:#5d5a74;--line:#d5d8e4;--violet:#4b2a85;--blue:#1b5e9e;--pink:#b52f63;--amber:#8a5607;--ok:#1d7450;--green:#0d7361;--orange:#a4480c;--accent:var(--blue);--on:#fff;--soft:#f5f6fb;--a:#2b7a3d;--t:#b52f63;--g:#8a5607;--c:#1b5e9e;--disp:"Bricolage Grotesque",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#110f1c;--card:#1b1829;--ink:#ecebf7;--mute:#a5a2bd;--line:#332f49;--violet:#b79cf5;--blue:#7bbcf2;--pink:#f58bb0;--amber:#e6b155;--ok:#6fd0a4;--green:#55d3ba;--orange:#e07a2f;--on:#14111f;--soft:#232033;--a:#7fd493;--t:#f58bb0;--g:#e6b155;--c:#7bbcf2}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#110f1c;--card:#1b1829;--ink:#ecebf7;--mute:#a5a2bd;--line:#332f49;--violet:#b79cf5;--blue:#7bbcf2;--pink:#f58bb0;--amber:#e6b155;--ok:#6fd0a4;--green:#55d3ba;--orange:#e07a2f;--on:#14111f;--soft:#232033;--a:#7fd493;--t:#f58bb0;--g:#e6b155;--c:#7bbcf2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);padding:0 16px 40px}
+.wrap{max-width:960px;margin:0 auto}h1,h2,h3{font-family:var(--disp);line-height:1.15;margin:0;text-wrap:balance}
+input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-width:0}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;font-weight:500}button:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+header{padding:28px 0 18px}header h1{font-size:clamp(30px,6vw,46px);font-weight:800;letter-spacing:-.02em}
+header h1 span{color:var(--violet)}header p{margin:4px 0 16px;color:var(--mute)}
+.ask{display:flex;gap:8px}.ask input{font:500 17px var(--mono);padding:14px 16px;border:2px solid var(--violet);border-radius:12px}
+.ask button{background:var(--violet);border-color:var(--violet);color:var(--on);font-weight:600;border-radius:12px;padding:0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{font:13px var(--mono);padding:4px 10px;border-radius:99px;color:var(--mute)}
+#heard{margin:10px 0 0;min-height:24px;font-size:14px;color:var(--mute)}
+</style>
+<header>
+  <h1>Anubidya <span>BioKit</span></h1>
+  <p>Type what you need. BioKit picks the tool and does the arithmetic.</p>
+  <form class="ask" id="askForm">
+    <input id="ask" aria-label="Ask BioKit" placeholder="250 mL 0.5 M NaCl" autocomplete="off">
+    <button type="submit">Go</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <p id="heard" role="status">You can also paste a DNA sequence or type “timer 5 min”.</p>
+</header>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border-bottom:2px solid var(--line);margin-bottom:18px}
+nav button{border:0;background:none;border-radius:8px 8px 0 0;padding:10px 2px;color:var(--mute);border-bottom:4px solid transparent;margin-bottom:-2px}
+nav button[aria-selected="true"]{color:var(--ink);font-weight:600;background:var(--card);border-bottom-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}.card h2{font-size:21px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}label input,label select,label textarea{display:block;margin-top:4px;color:var(--ink);font-size:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.big{font:600 clamp(30px,6vw,42px)/1.1 var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.note{border-left:4px solid var(--amber);background:var(--soft);padding:8px 12px;margin:10px 0 0;font-size:14px;border-radius:0 8px 8px 0}
+.err{border-left-color:var(--pink)}ol.steps{padding-left:20px;margin:12px 0}ol.steps li{margin-bottom:6px}
+.hint{font-size:13px;color:var(--mute);margin:0 0 12px}
+@media (max-width:520px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<nav role="tablist" aria-label="Tools">
+  <button role="tab" data-tab="solution">Solution</button>
+  <button role="tab" data-tab="dilution">Dilution</button>
+  <button role="tab" data-tab="dna">DNA</button>
+  <button role="tab" data-tab="protocols">Protocols</button>
+  <button role="tab" data-tab="colonies">Colonies</button>
+  <button role="tab" data-tab="learn">Learn</button>
+</nav>
+
+<style>
+.label{margin-top:16px;border:2px solid var(--ink);border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:14px}
+.label b{display:block;font-size:18px;overflow-wrap:anywhere}.label span{color:var(--mute);display:block}
+</style>
+<section id="sec-solution" class="grid">
+  <div class="card">
+    <h2>Make a solution from powder</h2>
+    <label>Chemical name or formula<input id="chem" value="NaCl" autocomplete="off"></label>
+    <div id="sugg" hidden></div>
+    <p class="compound" id="compound"></p>
+    <div class="row"><label>Concentration<input id="conc" type="number" step="any" min="0" value="0.5"></label><label>Unit<select id="concU"><option>M</option><option>mM</option><option>µM</option><option value="%">% w/v</option><option>g/L</option><option>mg/mL</option><option>µg/mL</option></select></label></div>
+    <div class="row"><label>Final volume<input id="vol" type="number" step="any" min="0" value="250"></label><label>Unit<select id="volU"><option>mL</option><option>L</option><option>µL</option></select></label></div>
+    <div class="two"><label>Molecular weight (g/mol)<input id="mw" type="number" step="any" min="0" value="58.44"></label><label>Purity (%)<input id="purity" type="number" step="any" min="1" max="100" value="100"></label></div>
+  </div>
+  <div class="card" id="solOut" aria-live="polite"></div>
+  <div class="card" style="grid-column:1/-1">
+    <h2>Compounds and molecular weights</h2>
+    <p class="hint">Tap a row to use it. Weights are calculated from the formula with standard atomic weights. Always check the form printed on your bottle. A missing warning does not mean a chemical is safe: read its safety data sheet.</p>
+    <div class="two"><label>Search<input id="libQ" placeholder="name or formula"></label><label>Group<select id="libCat"></select></label></div>
+    <div class="scroll lib"><table id="libTable"></table></div>
+  </div>
+</section>
+
+<style>
+#sugg{margin:-8px 0 12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}#sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;font-size:14px;font-weight:400}#sugg button+button{border-top:1px solid var(--line)}
+#sugg small,.compound{color:var(--mute);font-family:var(--mono);font-size:13px}.compound{margin:-6px 0 12px;overflow-wrap:anywhere}
+.lib{max-height:300px;overflow:auto}.lib tr[data-n]{cursor:pointer}.lib tr[data-n]:hover{background:var(--soft)}.lib td{white-space:normal}.lib td:last-child{text-align:right;white-space:nowrap}
+.lib button{border:0;background:none;padding:0;text-align:left;font:500 14px var(--body)}
+.method{margin-top:18px;border-top:2px solid var(--line);padding-top:14px;font-size:14px}.method h3{font-size:16px;margin-bottom:6px}.method p{margin:8px 0}.method code{font-family:var(--mono);background:var(--soft);padding:1px 6px;border-radius:4px}
+a{color:var(--accent)}
+</style>
+<style>
+.tubewrap{display:flex;gap:16px;align-items:center;margin-top:12px}.tubewrap svg{flex:none}.tubewrap ul{margin:0;padding:0;list-style:none;font-size:14px}
+.tubewrap li{margin-bottom:8px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;border:1px solid var(--accent)}
+.scroll{overflow-x:auto;margin-top:8px}table{border-collapse:collapse;width:100%;font:14px var(--mono);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font:600 12px var(--body);color:var(--mute)}
+</style>
+<section id="sec-dilution" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2>Dilute a stock</h2>
+      <p class="hint">C1 × V1 = C2 × V2. Leave any one box empty and it is solved for you.</p>
+      <div class="row"><label>Stock concentration (C1)<input id="c1" type="number" step="any" min="0" value="10"></label><label>Unit<select id="c1U" class="cu"></select></label></div>
+      <div class="row"><label>Stock volume needed (V1)<input id="v1" type="number" step="any" min="0" placeholder="solve"></label><label>Unit<select id="v1U" class="vu"></select></label></div>
+      <div class="row"><label>Final concentration (C2)<input id="c2" type="number" step="any" min="0" value="1"></label><label>Unit<select id="c2U" class="cu"></select></label></div>
+      <div class="row"><label>Final volume (V2)<input id="v2" type="number" step="any" min="0" value="500"></label><label>Unit<select id="v2U" class="vu"></select></label></div>
+    </div>
+    <div class="card" id="dilOut" aria-live="polite"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Serial dilution</h2>
+    <div class="two"><label>Dilution factor (1 : ?)<input id="sF" type="number" step="any" min="1" value="10"></label><label>Number of tubes<input id="sN" type="number" min="1" max="20" value="6"></label></div>
+    <div class="two"><label>Mixed volume per tube (µL)<input id="sV" type="number" step="any" min="0" value="1000"></label><label>Stock concentration (optional)<input id="sC" type="number" step="any" min="0" placeholder="e.g. 100"></label></div>
+    <div id="serOut"></div>
+  </div>
+</section>
+
+<style>
+textarea{font-family:var(--mono)!important;resize:vertical;word-break:break-all}
+.seq{font:15px/1.8 var(--mono);word-break:break-all;background:var(--soft);border-radius:8px;padding:10px 12px;max-height:180px;overflow:auto}
+.A{color:var(--a)}.T,.U{color:var(--t)}.G{color:var(--g)}.C{color:var(--c)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:6px 0 12px}.stats div{font-size:12px;color:var(--mute)}.stats b{display:block;font:600 22px var(--mono);color:var(--ink)}
+.checks{display:flex;flex-wrap:wrap;gap:6px}.pill{font-size:13px;border:1px solid var(--ok);color:var(--ok);border-radius:99px;padding:2px 10px}.pill.no{border-color:var(--amber);color:var(--amber)}
+.block{margin-top:14px}.block .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.block h3{font-size:16px}.head button{font-size:13px;padding:3px 10px}
+mark{background:color-mix(in srgb,var(--violet) 22%,transparent);color:inherit}
+</style>
+<section id="sec-dna" hidden>
+  <div class="card">
+    <h2>DNA and primer check</h2>
+    <label>Paste DNA or RNA, plain or FASTA. Starts with an example sequence.<textarea id="seq" rows="4">GAATTCATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAGGGATCC</textarea></label>
+    <div id="dnaOut" aria-live="polite"></div>
+    <div class="method">
+      <h3>How the primer check works</h3>
+      <p><b>Melting temperature</b> uses the nearest-neighbour method with SantaLucia’s 1998 unified values: <code>Tm = ΔH° ÷ (ΔS° + R ln(C/4)) − 273.15</code>, with salt correction <code>ΔS° + 0.368 (N − 1) ln[Na⁺]</code>. It assumes 50 mM Na⁺ and C = 250 nM total oligo.</p>
+      <p><b>The seven checks</b> are rules of thumb, not a prediction. Length 18–24, GC 40–60%, Tm 50–60 °C and a G or C at the 3′ end follow Addgene. No more than 3 G/C in the last five bases and no self-pairing 3′ end (tested as a four-base match) simplify Thermo Fisher’s advice. No run of four identical bases is common practice.</p>
+      <p><b>Not checked:</b> hairpin and dimer energies, the two primers against each other, Mg²⁺, and other binding sites in a genome. Use <a href="https://www.ncbi.nlm.nih.gov/tools/primer-blast/" target="_blank" rel="noopener">NCBI Primer-BLAST</a> for specificity.</p>
+      <p>References:<br>
+      SantaLucia J Jr. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC19045" target="_blank" rel="noopener">PNAS 1998;95:1460–1465</a><br>
+      Addgene, <a href="https://www.addgene.org/protocols/primer-design" target="_blank" rel="noopener">How to design a primer</a><br>
+      Thermo Fisher, <a href="https://assets.thermofisher.com/TFS-Assets/LSG/manuals/MAN0012618_Guidelines_Primer_Design_UG.pdf" target="_blank" rel="noopener">Guidelines for primer design</a></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.picker button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+#mix th,#mix td{white-space:normal;padding:6px 4px;font-size:13px}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}
+.step input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent)}.step.done span{color:var(--mute);text-decoration:line-through}
+.step button{font:600 13px var(--mono);white-space:nowrap}
+</style>
+<section id="sec-protocols" hidden>
+  <div class="card">
+    <div class="picker" id="picker"></div>
+    <div id="proto"></div>
+  </div>
+</section>
+
+<style>
+#sec-colonies{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}@media (max-width:720px){#sec-colonies{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.tools select{width:auto}.tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.stage{overflow:auto;max-height:75vh;border-radius:10px;border:1px solid var(--line);margin-bottom:6px}.stage canvas{display:block;width:100%;height:auto;cursor:crosshair}
+input[type=range]{padding:0;border:0;accent-color:var(--accent)}sup{font-size:.6em}
+</style>
+<section id="sec-colonies" class="grid" hidden>
+  <div class="card">
+    <h2>Count colonies</h2>
+    <p class="hint">Keep the plate closed. Photograph its base from straight above, on a plain dark surface, without glare. The photo stays on your device.</p>
+    <div class="tools"><button type="button" class="primary" id="pick">Take or choose a photo</button><button type="button" id="demo">Example plate</button><input type="file" id="file" accept="image/*" hidden></div>
+    <p class="hint" id="plateName"></p>
+    <div class="stage"><canvas id="plate" width="720" height="720" aria-label="Plate photo with each counted colony circled"></canvas></div>
+    <div class="tools"><button type="button" data-mode="mark" aria-pressed="true">Tap to add or remove</button><button type="button" data-mode="move" aria-pressed="false">Drag the dish circle</button><select id="zoom" aria-label="Zoom"><option value="1">Zoom 1×</option><option value="2">Zoom 2×</option><option value="3">Zoom 3×</option></select></div>
+    <div class="two">
+      <label>Sensitivity<input id="sens" type="range" min="1" max="100" value="50"></label>
+      <label>Smallest colony size<input id="minR" type="range" min="1" max="15" value="3"></label>
+      <label>Dish circle size<input id="roiR" type="range" min="10" max="100" value="80"></label>
+      <label>Colonies look<select id="polarity"><option value="auto">Auto detect</option><option value="lighter">Lighter than agar</option><option value="darker">Darker than agar</option></select></label>
+    </div>
+    <button type="button" id="undoAll">Undo my taps</button>
+  </div>
+  <div class="card">
+    <h2>CFU per mL</h2>
+    <label>Colony count<input id="cfuN" type="number" min="0" step="1"></label>
+    <label>Dilution of the tube you plated<select id="cfuExp"></select></label>
+    <label>Volume spread (µL)<input id="cfuV" type="number" min="0" step="any" value="100"></label>
+    <div id="cfuOut" aria-live="polite"></div>
+  </div>
+</section>
+
+<style>
+.codons{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.codon{border:1px solid var(--line);border-radius:8px;padding:4px;text-align:center}.codon small{display:block;font:12px var(--mono);color:var(--mute)}
+.codon button{font:600 17px var(--mono);padding:4px 0;width:24px;border:2px solid transparent;border-radius:5px;background:none}.codon button.sel{border-color:var(--accent);background:var(--soft)}.codon button.chg{text-decoration:underline;text-decoration-thickness:3px}
+.aas{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}.aas span{font:13px var(--mono);background:var(--soft);border-radius:5px;padding:2px 7px}.aas span.diff{background:var(--accent);color:var(--on);font-weight:600}
+.lab{margin:0 0 4px;font-size:13px;color:var(--mute)}.tools .lab{align-self:center;margin:0}
+@media (max-width:520px){table.pun td,table.pun th{padding:4px 2px;font-size:11px}.chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:6px}.chips button{flex:none}}
+table.pun td,table.pun th{text-align:center;border:1px solid var(--line)}.t0{background:rgba(75,120,220,.22)}.t1{background:rgba(220,80,130,.22)}.t2{background:rgba(220,160,40,.25)}.t3{background:rgba(40,170,130,.22)}.t4{background:rgba(140,100,220,.24)}.t5{background:rgba(220,100,40,.22)}.t6{background:rgba(40,160,200,.22)}.t7{background:rgba(130,130,130,.24)}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 72px;gap:8px;align-items:center;font:13px var(--mono);margin:4px 0}.bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--accent)}
+#chart{width:100%;height:260px;touch-action:pan-y;margin-top:4px}#chart text{fill:var(--mute);font:12px var(--mono)}#dish{display:block;width:100%;max-width:220px;margin:8px auto}
+.opt{display:block;width:100%;text-align:left;margin-bottom:8px}.opt.right{border:2px solid var(--ok);background:var(--soft)}.opt.wrong{border:2px solid var(--pink)}details{margin-top:8px;font-size:14px}summary{cursor:pointer;color:var(--accent)}
+</style>
+<section id="sec-learn" hidden>
+  <div class="card">
+    <div class="picker" id="learnPick"></div>
+    <div id="lesson"></div>
+  </div>
+</section>
+
+<style>
+footer{margin-top:28px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+#tray{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;z-index:2}
+.timer{background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;max-width:100%}
+.timer b{font:600 22px var(--mono)}.timer small{display:block;font-size:12px;opacity:.8}.timer button{background:transparent;border-color:currentColor;font-size:13px;padding:3px 9px}
+.timer.ring{background:var(--pink);color:var(--on);animation:pulse 1s infinite}@keyframes pulse{50%{transform:translateY(-4px)}}
+</style>
+<div id="tray" aria-live="assertive"></div>
+<footer>Created by Md. Ashik Iqbal, Anubidya Lab Bangladesh. For study and lab preparation: check values against your bottle label and your lab’s own protocol.</footer>
+</div>
+
+<script id="core">
+const AW={H:1.008,He:4.0026,Li:6.94,Be:9.0122,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Na:22.99,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,K:39.098,Ca:40.078,Cr:51.996,Mn:54.938,Fe:55.845,Co:58.933,Ni:58.693,Cu:63.546,Zn:65.38,As:74.922,Se:78.971,Br:79.904,Mo:95.95,Ag:107.87,Cd:112.41,Sn:118.71,I:126.9,Cs:132.91,Ba:137.33,W:183.84,Pt:195.08,Au:196.97,Hg:200.59,Pb:207.2};
+function molWeight(f){
+  const parts=String(f).replace(/\s/g,'').split(/[·.*•]/); let total=0;
+  for(let p of parts){
+    let mult=1; const m=p.match(/^(\d+)/); if(m){mult=+m[1];p=p.slice(m[1].length)}
+    const tok=p.match(/[A-Z][a-z]?|\d+|[()\[\]]/g); if(!tok||tok.join('')!==p) return null;
+    const stack=[0]; let last=0;
+    for(const t of tok){
+      if(t==='('||t==='['){stack.push(0);last=0}
+      else if(t===')'||t===']'){if(stack.length<2)return null;last=stack.pop();stack[stack.length-1]+=last}
+      else if(/^\d+$/.test(t)){if(!last)return null;stack[stack.length-1]+=last*(+t-1);last=0}
+      else{if(!(t in AW))return null;last=AW[t];stack[stack.length-1]+=last}
+    }
+    if(stack.length!==1)return null; total+=mult*stack[0];
+  }
+  return total||null;
+}
+/* category, name, formula, rough water solubility g/L (0 = not stated), other names */
+const CHEMS=[
+["Salts","Sodium chloride","NaCl",357,["salt"]],
+["Salts","Potassium chloride","KCl",340,[]],
+["Salts","Calcium chloride (anhydrous)","CaCl2",0,[]],
+["Salts","Calcium chloride dihydrate","CaCl2·2H2O",990,["calciumchloride"]],
+["Salts","Magnesium chloride hexahydrate","MgCl2·6H2O",1600,["magnesiumchloride"]],
+["Salts","Magnesium sulfate heptahydrate","MgSO4·7H2O",700,["magnesiumsulfate","epsomsalt"]],
+["Salts","Magnesium sulfate (anhydrous)","MgSO4",0,[]],
+["Salts","Ammonium chloride","NH4Cl",370,[]],
+["Salts","Ammonium sulfate","(NH4)2SO4",750,[]],
+["Salts","Sodium sulfate (anhydrous)","Na2SO4",0,["sodiumsulfate"]],
+["Salts","Sodium nitrate","NaNO3",0,[]],
+["Salts","Potassium nitrate","KNO3",316,[]],
+["Salts","Sodium bicarbonate","NaHCO3",96,["bakingsoda"]],
+["Salts","Sodium carbonate (anhydrous)","Na2CO3",215,["sodiumcarbonate"]],
+["Salts","Potassium iodide","KI",0,[]],
+["Salts","Sodium thiosulfate pentahydrate","Na2S2O3·5H2O",0,["sodiumthiosulfate"]],
+["Salts","Calcium carbonate","CaCO3",0.013,[]],
+["Phosphates","Potassium dihydrogen phosphate","KH2PO4",220,["monopotassiumphosphate"]],
+["Phosphates","Dipotassium hydrogen phosphate","K2HPO4",0,["dipotassiumphosphate"]],
+["Phosphates","Sodium dihydrogen phosphate (anhydrous)","NaH2PO4",0,[]],
+["Phosphates","Sodium dihydrogen phosphate monohydrate","NaH2PO4·H2O",0,[]],
+["Phosphates","Sodium dihydrogen phosphate dihydrate","NaH2PO4·2H2O",0,[]],
+["Phosphates","Disodium hydrogen phosphate (anhydrous)","Na2HPO4",77,["disodiumphosphate"]],
+["Phosphates","Disodium hydrogen phosphate dihydrate","Na2HPO4·2H2O",0,[]],
+["Phosphates","Disodium hydrogen phosphate heptahydrate","Na2HPO4·7H2O",0,[]],
+["Phosphates","Disodium hydrogen phosphate dodecahydrate","Na2HPO4·12H2O",0,[]],
+["Buffers and acids","Tris base","C4H11NO3",500,["tris"]],
+["Buffers and acids","Tris hydrochloride","C4H12ClNO3",0,["trishcl"]],
+["Buffers and acids","HEPES","C8H18N2O4S",0,[]],
+["Buffers and acids","MOPS","C7H15NO4S",0,[]],
+["Buffers and acids","MES (anhydrous)","C6H13NO4S",0,["mes"]],
+["Buffers and acids","PIPES","C8H18N2O6S2",0,[]],
+["Buffers and acids","Glycine","C2H5NO2",250,[]],
+["Buffers and acids","Boric acid","H3BO3",50,[]],
+["Buffers and acids","Citric acid (anhydrous)","C6H8O7",0,["citricacid"]],
+["Buffers and acids","Citric acid monohydrate","C6H8O7·H2O",0,[]],
+["Buffers and acids","Trisodium citrate dihydrate","C6H5Na3O7·2H2O",0,["sodiumcitrate"]],
+["Buffers and acids","Sodium acetate (anhydrous)","C2H3NaO2",0,["sodiumacetate"]],
+["Buffers and acids","Sodium acetate trihydrate","C2H3NaO2·3H2O",0,[]],
+["Buffers and acids","Potassium acetate","C2H3KO2",0,[]],
+["Buffers and acids","EDTA disodium dihydrate","C10H14N2Na2O8·2H2O",0,["edta","na2edta"]],
+["Buffers and acids","EDTA (free acid)","C10H16N2O8",0,[]],
+["Buffers and acids","EGTA","C14H24N2O10",0,[]],
+["Buffers and acids","Sodium hydroxide","NaOH",1000,[]],
+["Buffers and acids","Potassium hydroxide","KOH",1100,[]],
+["Buffers and acids","L-Ascorbic acid","C6H8O6",330,["vitaminc"]],
+["Sugars","D-Glucose (anhydrous)","C6H12O6",900,["glucose","dextrose"]],
+["Sugars","D-Glucose monohydrate","C6H12O6·H2O",0,["dextrosemonohydrate"]],
+["Sugars","Sucrose","C12H22O11",2000,["sugar"]],
+["Sugars","D-Fructose","C6H12O6",0,[]],
+["Sugars","D-Galactose","C6H12O6",0,[]],
+["Sugars","Lactose monohydrate","C12H22O11·H2O",0,["lactose"]],
+["Sugars","Maltose monohydrate","C12H22O11·H2O",0,["maltose"]],
+["Sugars","D-Mannitol","C6H14O6",216,[]],
+["Sugars","D-Sorbitol","C6H14O6",0,[]],
+["Sugars","Glycerol","C3H8O3",0,["glycerine"]],
+["Amino acids","L-Alanine","C3H7NO2",166,[]],
+["Amino acids","L-Arginine","C6H14N4O2",150,[]],
+["Amino acids","L-Asparagine (anhydrous)","C4H8N2O3",29,["asparagine"]],
+["Amino acids","L-Aspartic acid","C4H7NO4",5,[]],
+["Amino acids","L-Cysteine","C3H7NO2S",0,[]],
+["Amino acids","L-Glutamic acid","C5H9NO4",8.6,[]],
+["Amino acids","L-Glutamine","C5H10N2O3",41,[]],
+["Amino acids","L-Histidine","C6H9N3O2",42,[]],
+["Amino acids","L-Isoleucine","C6H13NO2",41,[]],
+["Amino acids","L-Leucine","C6H13NO2",24,[]],
+["Amino acids","L-Lysine","C6H14N2O2",0,[]],
+["Amino acids","L-Methionine","C5H11NO2S",56,[]],
+["Amino acids","L-Phenylalanine","C9H11NO2",29,[]],
+["Amino acids","L-Proline","C5H9NO2",1600,[]],
+["Amino acids","L-Serine","C3H7NO3",0,[]],
+["Amino acids","L-Threonine","C4H9NO3",97,[]],
+["Amino acids","L-Tryptophan","C11H12N2O2",11,[]],
+["Amino acids","L-Tyrosine","C9H11NO3",0.45,[]],
+["Amino acids","L-Valine","C5H11NO2",88,[]],
+["Antibiotics","Ampicillin sodium salt","C16H18N3NaO4S",0,["ampicillin"]],
+["Antibiotics","Kanamycin sulfate","C18H38N4O15S",0,["kanamycin"]],
+["Antibiotics","Chloramphenicol","C11H12Cl2N2O5",2.5,[]],
+["Antibiotics","Streptomycin sulfate","C42H84N14O36S3",0,["streptomycin"]],
+["Antibiotics","Tetracycline hydrochloride","C22H25ClN2O8",0,["tetracycline"]],
+["Molecular biology","IPTG","C9H18O5S",0,[]],
+["Molecular biology","X-gal","C14H15BrClNO6",0,[]],
+["Molecular biology","DTT (dithiothreitol)","C4H10O2S2",0,["dtt","dithiothreitol"]],
+["Molecular biology","PMSF","C7H7FO2S",0,[]],
+["Molecular biology","Urea","CH4N2O",1000,[]],
+["Molecular biology","Guanidine hydrochloride","CH6ClN3",0,[]],
+["Molecular biology","Guanidine thiocyanate","C2H6N4S",0,[]],
+["Molecular biology","Imidazole","C3H4N2",0,[]],
+["Molecular biology","SDS (sodium dodecyl sulfate)","C12H25NaO4S",150,["sds","sodiumdodecylsulfate"]],
+["Molecular biology","Sodium deoxycholate","C24H39NaO4",0,[]],
+["Molecular biology","Ammonium persulfate","(NH4)2S2O8",0,["aps"]],
+["Molecular biology","Acrylamide","C3H5NO",0,[]],
+["Molecular biology","Bis-acrylamide","C7H10N2O2",0,["bisacrylamide"]],
+["Molecular biology","Ethidium bromide","C21H20BrN3",0,["etbr"]],
+["Molecular biology","Sodium azide","NaN3",0,[]],
+["Stains","Crystal violet","C25H30ClN3",0,[]],
+["Stains","Safranin O","C20H19ClN4",0,["safranin"]],
+["Stains","Methylene blue (anhydrous)","C16H18ClN3S",0,["methyleneblue"]],
+["Stains","Malachite green chloride","C23H25ClN2",0,["malachitegreen"]],
+["Stains","Bromophenol blue","C19H10Br4O5S",0,[]],
+["Stains","Xylene cyanol FF","C25H27N2NaO6S2",0,["xylenecyanol"]],
+["Stains","Iodine","I2",0.3,[]],
+["Metal salts","Copper sulfate pentahydrate","CuSO4·5H2O",316,["coppersulfate","coppersulphate"]],
+["Metal salts","Copper sulfate (anhydrous)","CuSO4",0,[]],
+["Metal salts","Zinc sulfate heptahydrate","ZnSO4·7H2O",0,["zincsulfate"]],
+["Metal salts","Zinc chloride","ZnCl2",0,[]],
+["Metal salts","Iron(II) sulfate heptahydrate","FeSO4·7H2O",0,["ferroussulfate"]],
+["Metal salts","Iron(III) chloride hexahydrate","FeCl3·6H2O",0,["ferricchloride"]],
+["Metal salts","Manganese chloride tetrahydrate","MnCl2·4H2O",0,["manganesechloride"]],
+["Metal salts","Cobalt chloride hexahydrate","CoCl2·6H2O",0,["cobaltchloride"]],
+["Metal salts","Nickel chloride hexahydrate","NiCl2·6H2O",0,["nickelchloride"]],
+["Metal salts","Nickel sulfate hexahydrate","NiSO4·6H2O",0,["nickelsulfate"]],
+["Metal salts","Sodium molybdate dihydrate","Na2MoO4·2H2O",0,["sodiummolybdate"]],
+["Metal salts","Barium chloride dihydrate","BaCl2·2H2O",0,["bariumchloride"]],
+["Metal salts","Silver nitrate","AgNO3",0,[]]
+].map(([cat,name,formula,sol,al])=>({cat,name,formula,sol,al}));
+const norm=s=>s.toLowerCase().replace(/[\s\-()'’]/g,'');
+const dot=s=>s.replace(/[.*•]/g,'·');
+function findChem(input){
+  const s=String(input).trim();if(!s)return null;
+  const give=c=>({...c,mw:molWeight(c.formula)}),same=CHEMS.filter(c=>c.formula===dot(s));
+  if(same.length===1)return give(same[0]);
+  if(!same.length){
+    const k=norm(s),c=CHEMS.find(c=>norm(c.name)===k)||CHEMS.find(c=>c.al.includes(k))||CHEMS.find(c=>norm(c.name.replace(/^[LD]-/,''))===k||norm(c.name.replace(/\s*\(.*\)$/,''))===k);
+    if(c)return give(c);
+    if(molWeight(s)===null){const f=CHEMS.filter(c=>c.formula.toLowerCase()===dot(s).toLowerCase());if(f.length===1)return give(f[0])}
+  }
+  const mw=molWeight(s);return mw?{name:s,formula:dot(s),sol:0,mw}:null;
+}
+const family=n=>n.replace(/\s*(\(anhydrous\)|(mono|di|tri|tetra|penta|hexa|hepta|dodeca)hydrate)/i,'');
+const otherForms=c=>CHEMS.filter(o=>family(o.name)===family(c.name)&&o.name!==c.name);
+const CU={M:['molar',1],mM:['molar',1e-3],'µM':['molar',1e-6],nM:['molar',1e-9],'g/L':['mass',1],'mg/mL':['mass',1],'µg/mL':['mass',1e-3],'ng/µL':['mass',1e-3],'%':['percent',1],'×':['fold',1]};
+const VU={L:1,mL:1e-3,'µL':1e-6};
+const num=n=>{if(!isFinite(n))return'?';if(n===0)return'0';const a=Math.abs(n);if(a<1e-4||a>=1e7)return n.toExponential(3);return String(+n.toPrecision(4))};
+const fmtVol=l=>l>=1?num(l)+' L':l>=1e-3?num(l*1e3)+' mL':num(l*1e6)+' µL';
+const fmtMass=g=>g>=1?num(g)+' g':g>=1e-3?num(g*1e3)+' mg':num(g*1e6)+' µg';
+function massNeeded(conc,unit,litres,mw,purity){
+  const [kind,f]=CU[unit]; let g;
+  if(kind==='molar'){if(!mw)return null;g=conc*f*litres*mw}
+  else if(kind==='percent')g=conc*litres*10;
+  else g=conc*f*litres;
+  return g/(purity/100);
+}
+/* values in base units; exactly one must be null */
+function solveDilution(o){
+  const k=['c1','v1','c2','v2'].filter(x=>o[x]===null); if(k.length!==1)return null;
+  const r={...o};
+  if(k[0]==='c1')r.c1=r.c2*r.v2/r.v1; if(k[0]==='v1')r.v1=r.c2*r.v2/r.c1;
+  if(k[0]==='c2')r.c2=r.c1*r.v1/r.v2; if(k[0]==='v2')r.v2=r.c1*r.v1/r.c2;
+  r.solved=k[0]; return r;
+}
+const COMP={A:'T',T:'A',G:'C',C:'G',N:'N'};
+function cleanSeq(raw){
+  const s=String(raw).split('\n').filter(l=>!l.trim().startsWith('>')).join('').replace(/[\s\d\-]/g,'').toUpperCase();
+  const bad=[...new Set(s.replace(/[ACGTUN]/g,''))];
+  const rna=s.includes('U');
+  return{seq:s.replace(/U/g,'T'),bad,rna,mixed:rna&&s.includes('T')};
+}
+const revComp=s=>[...s].reverse().map(b=>COMP[b]).join('');
+const gcPct=s=>{const k=s.replace(/N/g,'').length;return k?100*(s.match(/[GC]/g)||[]).length/k:0};
+const NN={AA:[-7.9,-22.2],AT:[-7.2,-20.4],TA:[-7.2,-21.3],CA:[-8.5,-22.7],GT:[-8.4,-22.4],CT:[-7.8,-21],GA:[-8.2,-22.2],CG:[-10.6,-27.2],GC:[-9.8,-24.4],GG:[-8,-19.9]};
+Object.assign(NN,{TT:NN.AA,TG:NN.CA,AC:NN.GT,AG:NN.CT,TC:NN.GA,CC:NN.GG});
+/* SantaLucia 1998 nearest neighbour, 50 mM Na+, 250 nM primer */
+function tmNN(s){
+  if(s.length<8||s.includes('N'))return null; let h=0,e=0;
+  for(let i=0;i<s.length-1;i++){const p=NN[s.slice(i,i+2)];h+=p[0];e+=p[1]}
+  for(const end of [s[0],s[s.length-1]]){if(end==='G'||end==='C'){h+=.1;e-=2.8}else{h+=2.3;e+=4.1}}
+  const self=s===revComp(s); if(self)e-=1.4;
+  e+=.368*(s.length-1)*Math.log(.05);
+  return h*1000/(e+1.987*Math.log(250e-9/(self?1:4)))-273.15;
+}
+const AAS='FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+function translate(s,frame){let p='';for(let i=frame;i+2<s.length;i+=3){const[a,b,c]=[s[i],s[i+1],s[i+2]].map(x=>'TCAG'.indexOf(x));p+=a<0||b<0||c<0?'X':AAS[16*a+4*b+c]}return p}
+function longestORF(s){
+  let best=null;
+  [s,revComp(s)].forEach((q,strand)=>{for(let f=0;f<3;f++){const p=translate(q,f);const re=/M[^*]*\*/g;let m;while((m=re.exec(p))){const len=m[0].length-1;if(!best||len>best.len)best={len,protein:m[0].slice(0,-1),strand:strand?'reverse':'forward',frame:f+1}}}});
+  return best;
+}
+const ENZ=[['EcoRI','GAATTC'],['BamHI','GGATCC'],['HindIII','AAGCTT'],['XhoI','CTCGAG'],['NotI','GCGGCCGC'],['NdeI','CATATG'],['NcoI','CCATGG'],['XbaI','TCTAGA'],['SalI','GTCGAC'],['PstI','CTGCAG'],['SmaI','CCCGGG'],['KpnI','GGTACC'],['SacI','GAGCTC'],['EcoRV','GATATC'],['HaeIII','GGCC']];
+function sites(s){return ENZ.map(([n,site])=>{const at=[];for(let i=s.indexOf(site);i>=0;i=s.indexOf(site,i+1))at.push(i+1);return{n,site,at}}).filter(x=>x.at.length)}
+function primerChecks(s){
+  const gc=gcPct(s),tm=tmNN(s),tail=s.slice(-5);
+  return[[s.length>=18&&s.length<=24,'Length 18–24'],[gc>=40&&gc<=60,'GC 40–60%'],[tm>=50&&tm<=60,'Tm 50–60 °C'],
+    [/[GC]$/.test(s),'3′ end is G or C'],[(tail.match(/[GC]/g)||[]).length<=3,'3′ end not too GC-rich'],
+    [!/(A{4}|T{4}|G{4}|C{4})/.test(s),'No run of 4+'],[!s.includes(revComp(s.slice(-4))),'3′ end does not self-pair']];
+}
+function concUnit(u){
+  if(u==='%')return'%'; if(/^[x×]$/i.test(u))return'×'; if(u==='M'||u==='m')return'M';
+  const l=u.toLowerCase().replace(/^u/,'µ');
+  return{mm:'mM','µm':'µM',nm:'nM','mg/ml':'mg/mL','µg/ml':'µg/mL','ng/µl':'ng/µL','ng/ul':'ng/µL','g/l':'g/L'}[l];
+}
+/* ---------- colony counting ---------- */
+function examplePlate(){
+  const W=720,H=720,data=new Uint8ClampedArray(W*H*4);let seed=11;
+  const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const cols=[],free=(x,y,r)=>Math.hypot(x-360,y-360)+r<285&&cols.every(c=>Math.hypot(c.x-x,c.y-y)>c.r+r+5);
+  let pairs=0;
+  while(pairs<5){const r=9+rnd()*4,a=rnd()*6.283,x=130+rnd()*460,y=130+rnd()*460,x2=x+1.55*r*Math.cos(a),y2=y+1.55*r*Math.sin(a);
+    if(free(x,y,r)&&free(x2,y2,r)){cols.push({x,y,r},{x:x2,y:y2,r});pairs++}}
+  while(cols.length<72){const r=5+rnd()*8,x=80+rnd()*560,y=80+rnd()*560;if(free(x,y,r))cols.push({x,y,r})}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const d=Math.hypot(x-360,y-360),lit=1+.09*(x-360)/340;
+    let c=d>338?[44,42,52]:d>324?[176,170,150]:[196*lit,158*lit,92*lit];
+    const n=(rnd()-.5)*12,i=(y*W+x)*4;data[i]=c[0]+n;data[i+1]=c[1]+n;data[i+2]=c[2]+n;data[i+3]=255;
+  }
+  for(const c of cols)for(let y=Math.floor(c.y-c.r-1);y<=c.y+c.r+1;y++)for(let x=Math.floor(c.x-c.r-1);x<=c.x+c.r+1;x++){
+    const d=Math.hypot(x-c.x,y-c.y),a=Math.max(0,Math.min(1,c.r-d+.5));if(!a)continue;
+    const i=(y*W+x)*4,s=1-.08*(d/c.r)**2,col=[246*s,234*s,194*s];for(let k=0;k<3;k++)data[i+k]=data[i+k]*(1-a)+col[k]*a;
+  }
+  return{data,width:W,height:H,truth:cols.length};
+}
+const toGray=d=>{const g=new Float32Array(d.length/4);for(let i=0;i<g.length;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return g};
+/* circle Hough transform on a small copy */
+function findDish(img){
+  const{width:W,height:H}=img,fallback={x:W/2,y:H/2,r:.45*Math.min(W,H),found:false};
+  const k=Math.max(1,Math.ceil(Math.max(W,H)/160)),w=Math.floor(W/k),h=Math.floor(H/k),full=toGray(img.data),g=new Float32Array(w*h);
+  for(let y=0;y<h*k;y++)for(let x=0;x<w*k;x++)g[Math.floor(y/k)*w+Math.floor(x/k)]+=full[y*W+x]/(k*k);
+  const edges=[],mags=[];
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,
+    gx=g[i-w+1]+2*g[i+1]+g[i+w+1]-g[i-w-1]-2*g[i-1]-g[i+w-1],gy=g[i+w-1]+2*g[i+w]+g[i+w+1]-g[i-w-1]-2*g[i-w]-g[i-w+1],m=Math.hypot(gx,gy);
+    mags.push(m);if(m>40)edges.push([x,y,gx/m,gy/m,m])}
+  mags.sort((a,b)=>a-b);const cut=mags[Math.floor(mags.length*.85)]||0,mn=Math.min(w,h),r0=Math.floor(.28*mn),r1=Math.ceil(.62*mn),acc=new Float32Array((r1-r0+1)*w*h);
+  for(const[x,y,ux,uy,m]of edges){if(m<cut)continue;for(let r=r0;r<=r1;r++)for(const s of[-1,1]){const a=Math.round(x+s*r*ux),b=Math.round(y+s*r*uy);if(a>=0&&b>=0&&a<w&&b<h)acc[(r-r0)*w*h+b*w+a]++}}
+  let best=0,bx=0,by=0,br=0;
+  for(let r=r0;r<=r1;r++)for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(r-r0)*w*h+y*w+x;if(!acc[i])continue;
+    let v=0;for(let dy=-w;dy<=w;dy+=w)for(let dx=-1;dx<=1;dx++)v+=acc[i+dy+dx];const sc=v/(6.283*r);if(sc>best){best=sc;bx=x;by=y;br=r}}
+  return best<.6?fallback:{x:(bx+.5)*k,y:(by+.5)*k,r:br*k*.92,found:true};
+}
+function boxMean(v,mask,w,h,rad){
+  const W=w+1,s=new Float64Array(W*(h+1)),n=new Float64Array(W*(h+1)),out=new Float32Array(w*h);
+  for(let y=0;y<h;y++){let a=0,b=0;for(let x=0;x<w;x++){const i=y*w+x;if(mask[i]){a+=v[i];b++}s[(y+1)*W+x+1]=s[y*W+x+1]+a;n[(y+1)*W+x+1]=n[y*W+x+1]+b}}
+  for(let y=0;y<h;y++){const t=Math.max(0,y-rad),u=Math.min(h,y+rad+1);for(let x=0;x<w;x++){const l=Math.max(0,x-rad),r=Math.min(w,x+rad+1),
+    c=n[u*W+r]-n[t*W+r]-n[u*W+l]+n[t*W+l];out[y*w+x]=c?(s[u*W+r]-s[t*W+r]-s[u*W+l]+s[t*W+l])/c:NaN}}
+  return out;
+}
+function morph(m,w,h,grow){const o=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,a=x>0?m[i-1]:0,b=x<w-1?m[i+1]:0,c=y>0?m[i-w]:0,d=y<h-1?m[i+w]:0;o[i]=grow?(m[i]|a|b|c|d):(m[i]&a&b&c&d)}return o}
+function flood(start,w,h,ok,seen,diag){
+  const list=[start];seen[start]=1;
+  for(let q=0;q<list.length;q++){const i=list[q],x=i%w,y=(i/w)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if((!dx&&!dy)||(!diag&&dx&&dy))continue;const a=x+dx,b=y+dy;if(a<0||b<0||a>=w||b>=h)continue;const j=b*w+a;if(!seen[j]&&ok(j)){seen[j]=1;list.push(j)}}}
+  return list;
+}
+function countColonies(img,roi,{sens=50,minR=3,polarity='auto'}={}){
+  const x0=Math.max(0,Math.floor(roi.x-roi.r)),y0=Math.max(0,Math.floor(roi.y-roi.r)),x1=Math.min(img.width,Math.ceil(roi.x+roi.r)),y1=Math.min(img.height,Math.ceil(roi.y+roi.r)),w=x1-x0,h=y1-y0;
+  const none={points:[],polarity};if(w<10||h<10)return none;
+  const raw=new Float32Array(w*h),inside=new Uint8Array(w*h),dist=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=((y+y0)*img.width+x+x0)*4,d=img.data;raw[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];dist[i]=Math.hypot(x+x0-roi.x,y+y0-roi.y);inside[i]=dist[i]<=roi.r?1:0}
+  const gray=boxMean(raw,inside,w,h,1),rad=Math.max(12,Math.round(roi.r*.12));
+  let mask=inside,fg,sign=polarity==='darker'?-1:1;
+  for(let pass=0;pass<2;pass++){
+    const bg=boxMean(raw,mask,w,h,rad);let sum=0,cnt=0;for(let i=0;i<w*h;i++)if(mask[i]){sum+=raw[i];cnt++}
+    const d=new Float32Array(w*h),all=[];
+    for(let i=0;i<w*h;i++)if(inside[i]){d[i]=gray[i]-(isNaN(bg[i])?sum/cnt:bg[i]);all.push(d[i])}
+    /* the middle value is bare agar, even on a crowded plate */
+    const mid=a=>a.sort((x,y)=>x-y)[a.length>>1],med=mid(all),floor=mid(all.map(v=>Math.abs(v-med)))*1.48*3+5;
+    for(let i=0;i<w*h;i++)if(inside[i])d[i]-=med;
+    if(polarity==='auto'){let p=0,n=0;for(let i=0;i<w*h;i++)if(inside[i]){if(d[i]>floor)p+=d[i]-floor;else if(d[i]<-floor)n-=d[i]+floor}sign=p>=n?1:-1}
+    const strong=[];for(let i=0;i<w*h;i++)if(inside[i]&&sign*d[i]>floor)strong.push(sign*d[i]);
+    if(!strong.length)return{points:[],polarity:sign>0?'lighter':'darker'};
+    strong.sort((a,b)=>a-b);const t=Math.max(floor,strong[Math.floor(strong.length*.9)]*(.65-.005*sens));
+    fg=new Uint8Array(w*h);for(let i=0;i<w*h;i++)fg[i]=inside[i]&&sign*d[i]>t?1:0;
+    if(pass===0){const ex=morph(morph(fg,w,h,1),w,h,1);mask=inside.map((v,i)=>v&&!ex[i]?1:0)}
+  }
+  fg=morph(morph(fg,w,h,0),w,h,1);
+  const seenH=new Uint8Array(w*h),maxHole=Math.PI*(roi.r*.06)**2;
+  for(let i=0;i<w*h;i++)if(inside[i]&&!fg[i]&&!seenH[i]){const reg=flood(i,w,h,j=>inside[j]&&!fg[j],seenH,false);if(reg.length<maxHole&&reg.every(j=>dist[j]<roi.r-1.5))for(const j of reg)fg[j]=1}
+  const dt=new Int32Array(w*h).map((_,i)=>fg[i]?1e6:0);
+  const relax=(i,j,c)=>{if(dt[j]+c<dt[i])dt[i]=dt[j]+c};
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(dt[i]){relax(i,i-1,3);relax(i,i-w,3);relax(i,i-w-1,4);relax(i,i-w+1,4)}}
+  for(let y=h-2;y>0;y--)for(let x=w-2;x>0;x--){const i=y*w+x;if(dt[i]){relax(i,i+1,3);relax(i,i+w,3);relax(i,i+w+1,4);relax(i,i+w-1,4)}}
+  for(let i=0;i<w*h;i++){const x=i%w,y=(i/w)|0;if(x===0||y===0||x===w-1||y===h-1)dt[i]=Math.min(dt[i],3)}
+  const seen=new Uint8Array(w*h),comps=[];
+  for(let i=0;i<w*h;i++)if(fg[i]&&!seen[i]){
+    const px=flood(i,w,h,j=>fg[j],seen,true);let a=w,b=0,c=h,e=0,edge=false,top=px[0];
+    for(const j of px){const x=j%w,y=(j/w)|0;a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);e=Math.max(e,y);if(dist[j]>roi.r-2.5)edge=true;if(dt[j]>dt[top])top=j}
+    const bw=b-a+1,bh=e-c+1,long=Math.max(bw,bh)/Math.min(bw,bh);
+    if(px.length<Math.PI*minR*minR*.8||px.length/(bw*bh)<.25||(edge&&long>2.2)||px.length>Math.PI*(roi.r*.3)**2)continue;
+    comps.push({px,top});
+  }
+  const sizes=comps.map(c=>dt[c.top]/3).sort((a,b)=>a-b),typical=sizes[sizes.length>>1]||0,points=[];
+  for(const{px,top}of comps){
+    const need=Math.max(minR*.8,typical*.55)*3;
+    const cand=px.filter(j=>dt[j]>=need&&[-1,1,-w,w,-w-1,-w+1,w-1,w+1].every(o=>!(dt[j+o]>dt[j]))).sort((a,b)=>dt[b]-dt[a]);
+    const got=[];
+    for(const j of(cand.length?cand:[top])){const p={x:j%w+x0,y:((j/w)|0)+y0,r:dt[j]/3};if(got.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>=q.r+.2*p.r))got.push(p)}
+    points.push(...got);
+  }
+  return{points,polarity:sign>0?'lighter':'darker'};
+}
+const cfuPerMl=(count,exp,ul)=>count*10**exp/(ul/1000);
+/* ---------- learning tools ---------- */
+const RANK='ABODabd';
+const gametes=genes=>genes.reduce((list,g)=>list.flatMap(x=>[...g].map(a=>x+a)),['']);
+function phenotype(kind,genos){
+  if(kind==='blood'){const a=genos[0].includes('A'),b=genos[0].includes('B');return(a&&b?'AB':a?'A':b?'B':'O')+(genos[1].includes('D')?'+':'−')}
+  return genos.map(g=>/[A-Z]/.test(g)?g[0]+'_':g).join(' ');
+}
+function punnett(kind,p1,p2){
+  const g1=gametes(p1),g2=gametes(p2);
+  const cells=g1.map(a=>g2.map(b=>{const genos=p1.map((_,i)=>[a[i],b[i]].sort((x,y)=>RANK.indexOf(x)-RANK.indexOf(y)).join(''));return{geno:genos.join(' '),pheno:phenotype(kind,genos)}}));
+  const odds={};for(const c of cells.flat())odds[c.pheno]=(odds[c.pheno]||0)+1/(g1.length*g2.length);
+  return{g1,g2,cells,odds};
+}
+const protein=s=>{const p=translate(s,0),i=p.indexOf('*');return i<0?p:p.slice(0,i+1)};
+function mutationType(a,b){
+  if(a===b)return'none';
+  if(!b.startsWith('ATG'))return'start lost';
+  const p=protein(a),q=protein(b),shift=(b.length-a.length)/3;
+  if(p===q)return'silent';
+  if((b.length-a.length)%3!==0)return'frameshift';
+  if(!q.endsWith('*'))return'stop lost';
+  if(q.length<p.length+Math.min(shift,0))return'nonsense';
+  if(shift)return shift>0?'in-frame insertion':'in-frame deletion';
+  return'missense';
+}
+/* lag, then logistic growth */
+const cellsAt=(t,{n0,g,lag,k})=>t<=lag?n0:k/(1+(k-n0)/n0*Math.exp(-Math.LN2/g*(t-lag)));
+const doublingTime=(n0,nt,t)=>n0>0&&nt>n0&&t>0?t*Math.LN2/Math.log(nt/n0):null;
+function parseQuery(q){
+  const s=q.trim().replace(/μ/g,'µ'); if(!s)return null; let m;
+  if(/timer/i.test(s)&&(m=s.match(/(\d*\.?\d+)\s*(h|hr|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)?\b/i))){
+    const u=(m[2]||'m')[0].toLowerCase();return{type:'timer',seconds:Math.round(+m[1]*(u==='h'?3600:u==='s'?1:60))}}
+  const body=s.split('\n').filter(l=>!l.startsWith('>')).join('').replace(/[\s\d]/g,'');
+  if(/^[ACGTUN]{8,}$/i.test(body))return{type:'dna',seq:s};
+  if((m=s.match(/\b[ACGTU]{10,}\b/i)))return{type:'dna',seq:m[0]};
+  if(/pcr|master ?mix/i.test(s)){m=s.match(/(\d+)/);return{type:'protocol',id:'pcr',n:m?+m[1]:null}}
+  if(/gram[ -]?stain|^gram$/i.test(s))return{type:'protocol',id:'gram'};
+  if(/\bgel\b|agarose|electrophoresis/i.test(s))return{type:'protocol',id:'gel'};
+  if(/extract|strawberry/i.test(s))return{type:'protocol',id:'extract'};
+  if(/colon|cfu|petri/i.test(s)){
+    const c=s.match(/(\d+)\s*(?:colon|cfu)/i)||s.match(/(?:colonies|count)\s*[:=]?\s*(\d+)(?![\d^\-−])/i),e=s.match(/10\s*(?:\^\s*[-−]?|[-−])\s*(\d{1,2})\b/),v=s.match(/(\d*\.?\d+)\s*(µl|ul|ml)\b/i);
+    return{type:'colony',count:c?+c[1]:null,exp:e?+e[1]:null,vol:v?+v[1]*(v[2].toLowerCase()==='ml'?1000:1):null}}
+  if(/quiz/i.test(s))return{type:'learn',id:'quiz'};
+  if(/mutat/i.test(s))return{type:'learn',id:'mutate'};
+  if(/punnett|blood group|genetic/i.test(s))return{type:'learn',id:'cross'};
+  if(/growth|doubling|generation time/i.test(s))return{type:'learn',id:'growth'};
+  if(/serial/i.test(s)){const f=s.match(/1\s*[:\/]\s*(\d+\.?\d*)/)||s.match(/(\d+)[ -]?(?:fold|x\b)/i),n=s.match(/(\d+)\s*(?:tubes?|steps?)/i);return{type:'serial',factor:f?+f[1]:10,tubes:n?+n[1]:6}}
+  const concs=[],vols=[];
+  let rest=s.replace(/(\d*\.?\d+)\s*(mg\/ml|µg\/ml|ug\/ml|ng\/µl|ng\/ul|g\/l|mm|µm|um|nm|m|%|x|×)(?![a-z\/])/gi,(_,v,u)=>{concs.push({v:+v,u:concUnit(u)});return' '});
+  rest=rest.replace(/(\d*\.?\d+)\s*(µl|ul|ml|litres?|liters?|l)(?![a-z\/])/gi,(_,v,u)=>{u=u.toLowerCase();vols.push({v:+v,u:u==='ml'?'mL':(u==='µl'||u==='ul')?'µL':'L'});return' '});
+  if(concs.length>=2){
+    const [a,b]=concs; if(CU[a.u][0]!==CU[b.u][0])return{type:'error',msg:'Those two concentrations use different kinds of unit. Use the same kind, such as M with mM.'};
+    const hi=a.v*CU[a.u][1]>=b.v*CU[b.u][1];return{type:'dilution',c1:hi?a:b,c2:hi?b:a,v2:vols[0]||null}}
+  rest=rest.replace(/\b(make|prepare|need|want|i|a|an|of|in|solution|water|please|w\/v)\b/gi,' ').replace(/\s+/g,' ').trim();
+  if(concs.length===1){
+    if(concs[0].u==='×')return{type:'error',msg:'To dilute an × stock, give both, such as “10x to 1x 500 mL”.'};
+    if(!findChem(rest))return{type:'error',msg:rest?`I don’t know “${rest}”. Type its formula with capital element symbols, such as NaCl.`:'Add the chemical, such as “5% glucose 100 mL”.'};
+    return{type:'solution',chem:rest,conc:concs[0],vol:vols[0]||null}}
+  if(findChem(rest))return{type:'solution',chem:rest,conc:null,vol:vols[0]||null};
+  return{type:'error',msg:'I couldn’t read that. Try one of the examples above.'};
+}
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const note=(t,err)=>`<p class="note${err?' err':''}">${t}</p>`;
+const val=id=>{const v=$(id).value.trim();return v===''?null:+v};
+const FIELDS=['chem','conc','concU','vol','volU','mw','purity','c1','c1U','v1','v1U','c2','c2U','v2','v2U','sF','sN','sV','sC','seq','cfuExp','cfuV','sens','minR','polarity'];
+const COLORS={solution:'--blue',dilution:'--amber',dna:'--violet',protocols:'--pink',colonies:'--green',learn:'--orange'};
+let S={tab:'solution',proto:'gram',learn:'mutate',checks:{},timers:[],n:8,f:{}};
+
+document.querySelectorAll('.cu').forEach(s=>s.innerHTML=['×','%','M','mM','µM','nM','g/L','mg/mL','µg/mL','ng/µL'].map(u=>`<option>${u}</option>`).join(''));
+document.querySelectorAll('.vu').forEach(s=>s.innerHTML=['mL','µL','L'].map(u=>`<option>${u}</option>`).join(''));
+
+function save(){
+  FIELDS.forEach(i=>S.f[i]=$(i).value);
+  try{localStorage.setItem('biokit',JSON.stringify(S))}catch(e){}
+}
+function show(tab,keepHash){
+  if(!(tab in COLORS))tab='solution'; S.tab=tab;
+  document.documentElement.style.setProperty('--accent',`var(${COLORS[tab]})`);
+  document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  Object.keys(COLORS).forEach(t=>$('sec-'+t).hidden=t!==tab);
+  if(tab==='colonies')ensurePlate();
+  if(tab==='learn')renderLesson();
+  if(!keepHash&&location.hash!=='#'+tab){try{location.hash=tab}catch(e){}}
+  save();
+}
+
+/* ---------- solution ---------- */
+const SOLVENT={'X-gal':'DMSO or DMF','Chloramphenicol':'ethanol','PMSF':'isopropanol or ethanol'};
+const ADD_ACID='Adjust to your working pH with NaOH or KOH before making up the volume.';
+const NOTES={'Tris base':'Adjust to your working pH with HCl before making up the volume.','HEPES':ADD_ACID,'MOPS':ADD_ACID,'MES (anhydrous)':ADD_ACID,'PIPES':'PIPES dissolves only as you add NaOH or KOH.',
+ 'EDTA disodium dihydrate':'EDTA dissolves only near pH 8. Add NaOH while stirring and check the pH.','EDTA (free acid)':'Dissolves only after the pH is raised with NaOH.','EGTA':'Dissolves only after the pH is raised with NaOH.',
+ 'L-Tyrosine':'Barely dissolves in water. Use dilute HCl or NaOH.','L-Aspartic acid':'Dissolves better near neutral pH. Add NaOH slowly.','L-Glutamic acid':'Dissolves better near neutral pH. Add NaOH slowly.',
+ 'Iodine':'Iodine dissolves poorly in water. Dissolve it together with potassium iodide.','Calcium carbonate':'This is practically insoluble in water.','Glycerol':'Glycerol is a liquid. Weigh it, or divide the grams by 1.26 to get millilitres.'};
+const HAZARD={'Sodium hydroxide':'Corrosive and heats the water. Add it slowly to water while stirring, with gloves and goggles.','Potassium hydroxide':'Corrosive and heats the water. Add it slowly to water while stirring, with gloves and goggles.',
+ 'SDS (sodium dodecyl sulfate)':'The powder irritates the lungs. Wear a mask and weigh it gently.','Sodium azide':'Highly toxic. Never mix it with acid or pour it down a drain.','Acrylamide':'Neurotoxin and suspected carcinogen. Use gloves and a fume hood, and raise no dust.',
+ 'Bis-acrylamide':'Toxic. Use gloves and a fume hood.','Ethidium bromide':'Mutagen. Use gloves and a dedicated area, and dispose of it as hazardous waste.','PMSF':'Toxic and corrosive. Use gloves and a fume hood.',
+ 'Guanidine thiocyanate':'Releases toxic gas with acids or bleach.','Barium chloride dihydrate':'Toxic if swallowed or inhaled.','Silver nitrate':'Corrosive. It can injure eyes and stains skin.','Ammonium persulfate':'Strong oxidiser. Make the solution fresh.',
+ 'Ampicillin sodium salt':'Can cause allergy. Do not breathe the powder.','Chloramphenicol':'Suspected carcinogen. Use gloves and raise no dust.','Cobalt chloride hexahydrate':'Suspected carcinogen. Raise no dust and use gloves.',
+ 'Nickel chloride hexahydrate':'Nickel salts can cause cancer and allergy. Raise no dust and use gloves.','Nickel sulfate hexahydrate':'Nickel salts can cause cancer and allergy. Raise no dust and use gloves.',
+ 'Boric acid':'May harm fertility or an unborn child. Use gloves and raise no dust.','Imidazole':'Corrosive, and may harm an unborn child. Use gloves and goggles.',
+ 'Zinc chloride':'Corrosive. It can burn skin and eyes.','Iron(III) chloride hexahydrate':'Corrosive. It can damage eyes.','Manganese chloride tetrahydrate':'Toxic if swallowed.',
+ 'Kanamycin sulfate':'May harm an unborn child. Do not breathe the powder.','Streptomycin sulfate':'Suspected of harming an unborn child. Do not breathe the powder.',
+ 'Crystal violet':'Hazardous dye. Keep it off skin and out of drains.','Malachite green chloride':'Hazardous dye. Keep it off skin and out of drains.'};
+function fillMW(){const c=findChem($('chem').value);$('mw').value=c?c.mw.toFixed(2):''}
+function renderSolution(){
+  const out=$('solOut'),name=$('chem').value,unit=$('concU').value,conc=val('conc'),vol=val('vol'),purity=val('purity')??100;
+  const chem=findChem(name),mw=val('mw')||chem?.mw||null;
+  $('compound').textContent=chem?`${chem.name===chem.formula?'Formula':chem.name} · ${chem.formula} · ${chem.mw.toFixed(2)} g/mol`:'Not in the list. Type its formula, or its molecular weight below.';
+  if(!(conc>0&&vol>0)){out.innerHTML=note('Enter a concentration and a final volume above zero.');return}
+  if(!(purity>0&&purity<=100)){out.innerHTML=note('Purity must be between 1 and 100%.',1);return}
+  const litres=vol*VU[$('volU').value],g=massNeeded(conc,unit,litres,mw,purity);
+  if(g===null){out.innerHTML=note('A molar solution needs the molecular weight. Check the formula, or type the weight from the bottle.',1);return}
+  const label=chem?chem.name:(name.trim()||'your chemical'),f=chem?.formula||'',gL=g/litres,solvent=SOLVENT[label]||'distilled water';
+  const unitText=unit==='%'?'% w/v':' '+unit,notes=[];
+  if(g<0.01)notes.push('This is too little to weigh accurately on most balances. Make a 100× or 1000× stock, then dilute it in the Dilution tab.');
+  if(chem?.sol&&gL>chem.sol)notes.push(`This is above the usual solubility of about ${chem.sol} g/L at room temperature, so it may not all dissolve.`);
+  if(NOTES[label])notes.push(NOTES[label]);
+  const forms=chem?otherForms(chem):[];
+  if(forms.length)notes.push(`Also sold as ${forms.map(o=>`${o.name} (${molWeight(o.formula).toFixed(2)})`).join(', ')}. Check your bottle label.`);
+  const water=fmtVol(litres*0.8),lye=/^(Sodium|Potassium) hydroxide$/.test(label);
+  const steps=[`Weigh <b>${fmtMass(g)}</b> of ${esc(label)}.`,lye?`Add it slowly to about ${water} of distilled water and let it cool.`:`Dissolve it in about ${water} of ${solvent}.`,`Make up to exactly <b>${fmtVol(litres)}</b> with ${solvent}.`,'Mix, then label the bottle.'];
+  const today=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  out.innerHTML=`${HAZARD[label]?note('<b>Hazard:</b> '+HAZARD[label]+' Read the safety data sheet first.',1):''}<p class="hint"${HAZARD[label]?' style="margin-top:12px"':''}>Weigh out</p><div class="big">${fmtMass(g)}</div>
+   <p class="hint">${mw&&CU[unit][0]==='molar'?`${num(conc)} ${unit} × ${fmtVol(litres)} × ${num(+mw.toFixed(2))} g/mol`:`${num(conc)}${unitText} in ${fmtVol(litres)}`}${purity<100?`, corrected for ${num(purity)}% purity`:''}</p>
+   <ol class="steps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>${notes.map(n=>note(n)).join('')}
+   <div class="label"><b>${num(conc)}${unitText} ${esc(f&&f.length<=10?f:label)}</b><span>${fmtVol(litres)} · prepared ${today}</span><span>By: ____________</span></div>`;
+}
+
+/* ---------- compound list and suggestions ---------- */
+$('libCat').innerHTML=['All groups',...new Set(CHEMS.map(c=>c.cat))].map(c=>`<option>${c}</option>`).join('');
+function renderLib(){
+  const q=norm($('libQ').value),cat=$('libCat').value;
+  const list=CHEMS.filter(c=>(cat==='All groups'||c.cat===cat)&&(!q||[c.name,c.formula,...c.al].some(x=>norm(x).includes(q)))).sort((a,b)=>a.name.localeCompare(b.name));
+  $('libTable').innerHTML=`<tr><th>Name (${list.length})</th><th>Formula</th><th>g/mol</th></tr>`+list.map(c=>`<tr data-n="${esc(c.name)}"><td><button type="button">${esc(c.name)}</button></td><td>${c.formula}</td><td>${molWeight(c.formula).toFixed(2)}</td></tr>`).join('');
+}
+function useChem(name){$('chem').value=name;$('sugg').hidden=true;fillMW();renderSolution();save()}
+$('libTable').addEventListener('click',e=>{const r=e.target.closest('[data-n]');if(r){useChem(r.dataset.n);$('solOut').scrollIntoView({block:'nearest'})}});
+$('libQ').addEventListener('input',renderLib);$('libCat').addEventListener('input',renderLib);
+$('chem').addEventListener('input',()=>{
+  const q=norm($('chem').value),box=$('sugg');
+  const hits=q?CHEMS.filter(c=>[c.name,c.formula,...c.al].some(x=>norm(x).includes(q))).sort((a,b)=>norm(b.name).startsWith(q)-norm(a.name).startsWith(q)).slice(0,6):[];
+  box.innerHTML=hits.map(c=>`<button type="button" data-n="${esc(c.name)}">${esc(c.name)} <small>${c.formula} · ${molWeight(c.formula).toFixed(2)}</small></button>`).join('');
+  box.hidden=!hits.length||(hits.length===1&&norm(hits[0].name)===q);
+});
+$('sugg').addEventListener('pointerdown',e=>e.preventDefault());
+$('sugg').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)useChem(b.dataset.n)});
+$('chem').addEventListener('blur',()=>setTimeout(()=>$('sugg').hidden=true,200));
+
+/* ---------- dilution ---------- */
+function tube(frac){
+  const H=140,h=Math.max(frac*H,4),top=12;
+  return `<svg width="54" height="176" viewBox="0 0 54 176" role="img" aria-label="Stock is ${num(frac*100)}% of the tube">
+  <defs><clipPath id="tc"><path d="M9 ${top}H45V138Q45 166 27 166Q9 166 9 138Z"/></clipPath></defs>
+  <g clip-path="url(#tc)"><rect x="9" y="${166-154}" width="36" height="154" fill="var(--accent)" opacity=".18"/><rect x="9" y="${166-Math.max(h*1.1,6)}" width="36" height="${Math.max(h*1.1,6)}" fill="var(--accent)"/></g>
+  <path d="M5 ${top}H49M9 ${top}V138Q9 166 27 166Q45 166 45 138V${top}" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>`;
+}
+function renderDilution(){
+  const out=$('dilOut'),ids=['c1','v1','c2','v2'],o={},u={};
+  ids.forEach(i=>{u[i]=$(i+'U').value;const x=val(i);o[i]=x===null?null:x*(i[0]==='c'?CU[u[i]][1]:VU[u[i]])});
+  if(CU[u.c1][0]!==CU[u.c2][0]){out.innerHTML=note('C1 and C2 need the same kind of unit, such as M with mM, or × with ×.',1);return}
+  const empty=ids.filter(i=>o[i]===null).length;
+  if(empty!==1){out.innerHTML=note(empty?'Fill in three of the four boxes.':'Empty the box you want to solve for.');return}
+  if(ids.some(i=>o[i]!==null&&!(o[i]>0))){out.innerHTML=note('All values must be above zero.',1);return}
+  const r=solveDilution(o);
+  if(r.c2>r.c1*1.000001){out.innerHTML=note('The final solution cannot be stronger than the stock. Swap them or check the units.',1);return}
+  const names={c1:'Stock concentration needed',v1:'Stock volume needed',c2:'Final concentration',v2:'Final volume'};
+  const s=r.solved,shown=s[0]==='v'?fmtVol(r[s]):`${num(r[s]/CU[u[s]][1])} ${u[s]}`;
+  const water=Math.max(r.v2-r.v1,0),notes=[];
+  if(r.v1<1e-6){const f=10**Math.ceil(Math.log10(1e-6/r.v1));notes.push(`${fmtVol(r.v1)} is too small to pipette accurately. First dilute the stock 1:${f}, then use <b>${fmtVol(r.v1*f)}</b> of that with ${fmtVol(Math.max(r.v2-r.v1*f,0))} of diluent.`)}
+  out.innerHTML=`<p class="hint">${names[s]}</p><div class="big">${shown}</div>
+  <div class="tubewrap">${tube(Math.min(r.v1/r.v2,1))}<ul>
+   <li><span class="sw" style="background:var(--accent)"></span>Stock: <b>${fmtVol(r.v1)}</b></li>
+   <li><span class="sw"></span>Add diluent: <b>${fmtVol(water)}</b></li>
+   <li>Total: <b>${fmtVol(r.v2)}</b></li><li>Dilution 1:${num(r.v2/r.v1)}</li></ul></div>${notes.map(n=>note(n)).join('')}`;
+}
+function renderSerial(){
+  const F=val('sF'),N=val('sN'),V=val('sV'),C=val('sC'),out=$('serOut');
+  if(!(F>1&&N>=1&&N<=20&&Number.isInteger(N)&&V>0)){out.innerHTML=note('Use a factor above 1, 1 to 20 tubes and a volume above zero.');return}
+  const move=V/F;let rows='';
+  for(let i=1;i<=N;i++)rows+=`<tr><td>${i}</td><td>${fmtVol(move*1e-6)} from ${i===1?'stock':'tube '+(i-1)}</td><td>${fmtVol((V-move)*1e-6)}</td><td>1:${num(F**i)}</td>${C>0?`<td>${num(C/F**i)}</td>`:''}</tr>`;
+  out.innerHTML=`<div class="scroll"><table><tr><th>Tube</th><th>Transfer</th><th>Diluent</th><th>Total dilution</th>${C>0?'<th>Concentration</th>':''}</tr>${rows}</table></div>
+  <p class="hint" style="margin-top:10px">Put the diluent in every tube first. Mix well and change the tip between tubes.${move<1?' The transfer is under 1 µL, so use a larger volume per tube.':''}</p>`;
+}
+
+/* ---------- DNA ---------- */
+const paint=s=>s.length>3000?esc(s):[...s].map(b=>`<span class="${b}">${b}</span>`).join('');
+const block=(title,body,copy)=>`<div class="block"><div class="head"><h3>${title}</h3>${copy?`<button data-copy="${copy}">Copy</button>`:''}</div>${body}</div>`;
+function renderDNA(){
+  const out=$('dnaOut'),{seq,bad,rna,mixed}=cleanSeq($('seq').value);
+  if(!seq){out.innerHTML=note('Paste a sequence to analyse it.');return}
+  if(bad.length){out.innerHTML=note(`These characters are not bases: <b>${esc(bad.slice(0,10).join(' '))}</b>. Use A, C, G, T, U or N.`,1);return}
+  if(mixed){out.innerHTML=note('The sequence has both T and U. Use T for DNA or U for RNA.',1);return}
+  if(seq.length>100000){out.innerHTML=note('Please use 100,000 bases or fewer.',1);return}
+  const show=s=>rna?s.replace(/T/g,'U'):s,n=seq.length,rc=revComp(seq),tm=n<=60?tmNN(seq):null,orf=longestORF(seq),re=sites(seq);
+  const count=b=>(seq.match(new RegExp(b,'g'))||[]).length;
+  let h=`<div class="stats"><div>${rna?'RNA':'DNA'} length<b>${n.toLocaleString('en-US')} ${n===1?'base':'nt'}</b></div><div>GC content<b>${gcPct(seq).toFixed(1)}%</b></div>${tm!==null?`<div>Tm (nearest neighbour)<b>${tm.toFixed(1)} °C</b></div>`:''}<div>A · ${rna?'U':'T'} · G · C<b>${count('A')} · ${count('T')} · ${count('G')} · ${count('C')}</b></div></div>
+  <div class="seq">${paint(show(seq))}</div>`;
+  if(n>=15&&n<=35){const c=primerChecks(seq);h+=block(`Primer check: ${c.filter(x=>x[0]).length} of ${c.length} passed`,`<div class="checks">${c.map(([ok,t])=>`<span class="pill${ok?'':' no'}">${ok?'✓':'!'} ${t}</span>`).join('')}</div>`)}
+  if(tm!==null)h+=`<p class="hint" style="margin-top:8px">Tm assumes 50 mM Na⁺ and 250 nM oligo. Your polymerase maker’s calculator may differ by a few degrees.</p>`;
+  h+=block('Reverse complement',`<div class="seq" id="rc">${show(rc)}</div>`,'rc');
+  h+=block(rna?'DNA form':'RNA transcript (same sense)',`<div class="seq" id="rna">${rna?seq:seq.replace(/T/g,'U')}</div>`,'rna');
+  if(orf&&orf.len)h+=block(`Longest open reading frame: ${orf.len} amino acids`,`<p class="hint">${orf.strand} strand, frame ${orf.frame}</p><div class="seq" id="orf">${orf.protein}</div>`,'orf');
+  const frames=[];[['+',seq],['−',rc]].forEach(([d,q])=>{for(let f=0;f<3;f++)frames.push(`<tr><th>${d}${f+1}</th><td style="white-space:normal;word-break:break-all">${translate(q,f).slice(0,600).replace(/M[^*]*\*/g,'<mark>$&</mark>')||'–'}</td></tr>`)});
+  h+=block('Six reading frames',`<div class="scroll"><table>${frames.join('')}</table></div><p class="hint">* is a stop codon. Shaded parts run from M to a stop.</p>`);
+  h+=block('Restriction sites',re.length?`<div class="scroll"><table><tr><th>Enzyme</th><th>Site</th><th>Cuts</th><th>Starts at base</th></tr>${re.map(x=>`<tr><td>${x.n}</td><td>${x.site}</td><td>${x.at.length}</td><td>${x.at.slice(0,8).join(', ')}${x.at.length>8?' …':''}</td></tr>`).join('')}</table></div>`:`<p class="hint">None of the ${ENZ.length} common enzymes checked has a site here.</p>`);
+  out.innerHTML=h;
+}
+$('dnaOut').addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;const el=$(b.dataset.copy);
+  const fail=()=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected, now copy'};
+  try{navigator.clipboard.writeText(el.textContent).then(()=>b.textContent='Copied',fail)}catch(x){fail()}
+});
+
+/* ---------- protocols and timers ---------- */
+const P={
+ gram:{name:'Gram stain',steps:[['Make a thin smear on a slide, air dry it, then heat fix.'],['Flood with crystal violet.',60],['Rinse gently with water for 2 seconds. Flood with Gram’s iodine.',60],['Rinse. Decolorise with ethanol or acetone/ethanol, until the runoff is clear (about 15 s).',15],['Rinse. Counterstain with safranin for 30–60 seconds.',45],['Rinse until no colour runs off, blot dry and view under oil immersion. Gram-positive cells are purple, Gram-negative cells pink.']],
+  src:['Smith AC, Hussey MA (2005). Gram Stain Protocols. American Society for Microbiology.','https://asm.org/ASM/media/protocol-images/Gram-Stain-Protocols.pdf?ext=.pdf']},
+ extract:{name:'DNA from strawberry',steps:[['Remove the leaves from 2 strawberries. Seal them in a bag and smash gently.',120],['In a cup, mix 2 teaspoons dish detergent, 1 teaspoon salt and ½ cup water.'],['Pour this into the bag, reseal and smash gently again, without making foam.',60],['Filter through a coffee filter into a clean cup. Twist the filter and squeeze gently.'],['Slowly pour an equal amount of rubbing alcohol down the side. Do not stir.'],['A white, cloudy layer forms at the top. That is DNA. Lift it out with a coffee stirrer.']],
+  note:'Rubbing alcohol is flammable and poisonous to drink. Keep it away from flames. An adult should handle it for children.',
+  src:['National Human Genome Research Institute. How to extract DNA from a strawberry.','https://www.genome.gov/sites/default/files/media/files/2023-04/How_to_extract_DNA_from_a_strawberry_508.pdf']},
+ gel:{name:'Agarose gel (1%)',steps:[['Add 1 g agarose to 100 mL of 1× TAE buffer, in a flask at least three times that volume.'],['Microwave in 30-second bursts, swirling after each, until fully dissolved. The flask and liquid get very hot.'],['Cool to about 65 °C, then add DNA stain as its supplier directs.',300],['Insert the comb, pour and let it set firm at room temperature.',1500],['Cover with the same buffer, remove the comb, and load the ladder and samples mixed with loading dye.'],['Run at 1–5 V per cm between the electrodes. DNA moves towards the positive (red) end.',3600],['View with a suitable light source, wearing eye and skin protection.']],
+  note:'Ethidium bromide, used in the source, is a mutagen. Use a safer stain if your lab has one. Timer lengths for cooling, setting and running are typical guides.',
+  src:['Lee PY, Costumbrado J, Hsu CY, Kim YH (2012). Agarose gel electrophoresis for the separation of DNA fragments. J Vis Exp 62:e3923.','https://pmc.ncbi.nlm.nih.gov/articles/PMC4846332']},
+ pcr:{name:'PCR (25 µL)',steps:[['Thaw reagents, mix them gently and keep everything on ice.'],['Make the master mix from the table. Add the polymerase last.'],['Put 24 µL of master mix in each tube, then add 1 µL of template. Use water for the negative control.'],['Initial denaturation: 95 °C for 30 seconds.'],['25–30 cycles: 95 °C for 15–30 s, annealing at 45–68 °C for 15–60 s (start about 5 °C below primer Tm), 68 °C for 1 minute per kb.'],['Final extension at 68 °C for 5 minutes, then hold at 4–10 °C.']],
+  note:'These are NEB’s conditions for its Standard Taq. Many other suppliers use 72 °C extension and a longer first denaturation. Follow your enzyme’s data sheet.',
+  src:['New England Biolabs. PCR protocol for Taq DNA Polymerase with Standard Taq Buffer (M0273).','https://www.neb.com/en/protocols/taq-dna-polymerase-with-standard-taq-buffer-m0273']}
+};
+const MIX=[['Water',19.875],['10× buffer (with MgCl₂)',2.5],['dNTPs, 10 mM',0.5],['Forward primer, 10 µM',0.5],['Reverse primer, 10 µM',0.5],['Taq polymerase, 5 U/µL',0.125]];
+const clock=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+function mixTable(){
+  const total=S.n*1.1;
+  return `<div class="scroll"><table><tr><th>Reagent</th><th>One reaction</th><th>${S.n} reactions + 10%</th></tr>${MIX.map(([n,v])=>`<tr><td>${n}</td><td>${num(v)} µL</td><td><b>${(v*total).toFixed(1)} µL</b></td></tr>`).join('')}<tr><td>Template (add to each tube)</td><td>1 µL</td><td>–</td></tr></table></div>
+  <p class="hint" style="margin-top:8px">Volumes follow the NEB protocol listed below.</p>`;
+}
+function renderProto(){
+  if(!P[S.proto])S.proto='gram';const p=P[S.proto];
+  $('picker').innerHTML=Object.entries(P).map(([k,v])=>`<button data-p="${k}" aria-pressed="${k===S.proto}">${v.name}</button>`).join('');
+  const checks=S.checks[S.proto]||{};
+  $('proto').innerHTML=`<h2>${p.name}</h2>${S.proto==='pcr'?`<label style="max-width:220px">Number of reactions (include controls)<input id="nrx" type="number" min="1" max="500" value="${S.n}"></label><div id="mix">${mixTable()}</div>`:''}
+  ${p.steps.map(([t,sec],i)=>`<div class="step${checks[i]?' done':''}"><input type="checkbox" id="k${i}" data-i="${i}" ${checks[i]?'checked':''} aria-label="Step ${i+1} done"><span>${t}</span>${sec?`<button data-t="${sec}" data-l="${esc(p.name)}: step ${i+1}">▶ ${clock(sec)}</button>`:'<span></span>'}</div>`).join('')}
+  <p style="margin:14px 0 0"><button id="reset">Clear ticks</button></p>
+  ${p.note?note(p.note):''}<div class="method"><h3>Reference</h3><p>${p.src[0]} <a href="${p.src[1]}" target="_blank" rel="noopener">Open source</a></p></div>`;
+}
+$('picker').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){S.proto=b.dataset.p;renderProto();save()}});
+$('proto').addEventListener('click',e=>{
+  const t=e.target.closest('[data-t]');if(t)startTimer(+t.dataset.t,t.dataset.l);
+  if(e.target.id==='reset'){S.checks[S.proto]={};renderProto();save()}
+});
+$('proto').addEventListener('change',e=>{if(e.target.dataset.i){(S.checks[S.proto]??={})[e.target.dataset.i]=e.target.checked;e.target.parentElement.classList.toggle('done',e.target.checked);save()}});
+$('proto').addEventListener('input',e=>{if(e.target.id==='nrx'){const v=Math.floor(+e.target.value);if(v>=1&&v<=500){S.n=v;$('mix').innerHTML=mixTable();save()}}});
+
+let audio=null;
+function wakeAudio(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}
+function beep(){if(!audio)return;try{[0,.3,.6].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+d;o.frequency.value=880;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.25)})}catch(e){}}
+function startTimer(sec,label){
+  if(!(sec>0))return;wakeAudio();
+  S.timers.push({id:Date.now()+Math.random(),label,end:Date.now()+sec*1000,left:null,rang:false});drawTimers();save();
+}
+function drawTimers(){
+  $('tray').innerHTML=S.timers.map((t,i)=>`<div class="timer" id="tm${i}"><div><small>${esc(t.label)}</small><b></b></div><button data-pause="${i}">${t.left!==null?'Resume':'Pause'}</button><button data-x="${i}" aria-label="Remove timer">✕</button></div>`).join('');
+  tick();
+}
+function tick(){
+  S.timers.forEach((t,i)=>{const el=$('tm'+i);if(!el)return;
+    const left=Math.max(0,Math.ceil((t.left!==null?t.left:t.end-Date.now())/1000));
+    el.querySelector('b').textContent=left?clock(left):'Time!';
+    el.classList.toggle('ring',!left);el.querySelector('[data-pause]').hidden=!left;
+    if(!left&&!t.rang){t.rang=true;beep();save()}
+  });
+}
+setInterval(tick,250);
+$('tray').addEventListener('click',e=>{
+  const p=e.target.dataset.pause,x=e.target.dataset.x;wakeAudio();
+  if(p!==undefined){const t=S.timers[p];if(t.left===null)t.left=Math.max(0,t.end-Date.now());else{t.end=Date.now()+t.left;t.left=null}}
+  else if(x!==undefined)S.timers.splice(x,1);else return;
+  drawTimers();save();
+});
+
+/* ---------- colony counter ---------- */
+let plate=null,roi=null,auto=[],adds=[],removed=[],mode='mark',dragging=false;
+const base=document.createElement('canvas'),cv=$('plate');
+$('cfuExp').innerHTML=Array.from({length:11},(_,i)=>`<option value="${i}">${i?'10 to the power −'+i:'Undiluted'}</option>`).join('');
+$('cfuExp').value='5';
+const near=(p,q,d)=>Math.hypot(p.x-q.x,p.y-q.y)<d;
+const marks=()=>auto.filter(p=>!removed.some(q=>near(p,q,Math.max(6,p.r)))).concat(adds);
+function draw(){
+  const c=cv.getContext('2d'),k=cv.width/720,list=marks();
+  c.drawImage(base,0,0);
+  c.setLineDash([10*k,8*k]);c.lineWidth=2*k;c.strokeStyle='#38e0ff';c.beginPath();c.arc(roi.x,roi.y,roi.r,0,7);c.stroke();c.setLineDash([]);
+  for(const p of list){const r=Math.max(p.r||0,6*k)+2*k;
+    c.beginPath();c.arc(p.x,p.y,r,0,7);c.lineWidth=4*k;c.strokeStyle='#111';c.stroke();c.lineWidth=2*k;c.strokeStyle=p.manual?'#38e0ff':'#ff2d92';c.stroke()}
+}
+function showCount(){draw();$('cfuN').value=marks().length;renderCFU()}
+function recount(){
+  auto=countColonies(plate,roi,{sens:+$('sens').value,minR:+$('minR').value,polarity:$('polarity').value}).points;showCount();
+}
+function loadPlate(img,name){
+  plate=img;base.width=cv.width=img.width;base.height=cv.height=img.height;
+  const bx=base.getContext('2d'),id=bx.createImageData(img.width,img.height);id.data.set(img.data);bx.putImageData(id,0,0);
+  const dish=findDish(img);roi={x:dish.x,y:dish.y,r:dish.r};adds=[];removed=[];
+  $('roiR').value=Math.round(100*roi.r/(Math.max(img.width,img.height)/2));
+  $('plateName').textContent=name+(dish.found?'':' The dish edge was not found, so drag the blue circle over your plate.');
+  recount();
+}
+function ensurePlate(){if(!plate)loadPlate(examplePlate(),'Example plate drawn by the app, not a real culture.')}
+$('pick').addEventListener('click',()=>$('file').click());
+$('demo').addEventListener('click',()=>{plate=null;ensurePlate()});
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),t=document.createElement('canvas');t.width=Math.round(im.width*k);t.height=Math.round(im.height*k);
+    const c=t.getContext('2d');c.drawImage(im,0,0,t.width,t.height);URL.revokeObjectURL(url);loadPlate(c.getImageData(0,0,t.width,t.height),'Your photo. Check every circle before using the count.')};
+  im.onerror=()=>{URL.revokeObjectURL(url);$('plateName').textContent='That file could not be opened. Use a JPG or PNG photo.'};
+  im.src=url;
+});
+const at=e=>{const b=cv.getBoundingClientRect(),k=cv.width/b.width;return{x:(e.clientX-b.left)*k,y:(e.clientY-b.top)*k,tol:12*k}};
+cv.addEventListener('click',e=>{
+  if(mode!=='mark')return;const p=at(e),hit=marks().find(m=>near(m,p,Math.max(m.r||0,p.tol)));
+  if(!hit)adds.push({x:p.x,y:p.y,manual:true});else if(hit.manual)adds.splice(adds.indexOf(hit),1);else removed.push({x:hit.x,y:hit.y});
+  showCount();
+});
+const moveRoi=e=>{const p=at(e);roi.x=p.x;roi.y=p.y;draw()};
+cv.addEventListener('pointerdown',e=>{if(mode==='move'){dragging=true;cv.setPointerCapture(e.pointerId);moveRoi(e)}});
+cv.addEventListener('pointermove',e=>{if(dragging)moveRoi(e)});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{if(dragging){dragging=false;recount()}});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;cv.style.touchAction=mode==='move'?'none':'auto';cv.style.cursor=mode==='move'?'move':'crosshair';document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('zoom').addEventListener('change',e=>cv.style.width=e.target.value*100+'%');
+let wait=0;
+for(const id of['sens','minR','roiR','polarity'])$(id).addEventListener('input',()=>{
+  if(!plate)return;if(id==='roiR'){roi.r=$('roiR').value/100*Math.max(plate.width,plate.height)/2;draw()}
+  clearTimeout(wait);wait=setTimeout(()=>{recount();save()},150);
+});
+$('undoAll').addEventListener('click',()=>{adds=[];removed=[];showCount()});
+function sci(x){if(!x)return{html:'0',text:'0'};let e=Math.floor(Math.log10(x)),m=(x/10**e).toFixed(2);if(+m>=10){e++;m=(x/10**e).toFixed(2)}return{html:`${m} × 10<sup>${e}</sup>`,text:`${m}e${e}`}}
+function renderCFU(){
+  const n=val('cfuN'),exp=+$('cfuExp').value,ul=val('cfuV'),out=$('cfuOut');
+  if(n===null||n<0||!Number.isInteger(n)){out.innerHTML=note('Enter a whole number of colonies.');return}
+  if(!(ul>0)){out.innerHTML=note('Enter the volume you spread, above zero.');return}
+  const r=sci(cfuPerMl(n,exp,ul)),dil=exp?`10<sup>−${exp}</sup>`:'1';
+  const warn=n<30?'Fewer than 30 colonies gives an unreliable estimate. Use a less diluted plate if you have one.':n>300?'More than 300 colonies crowd and merge. Use a more diluted plate.':'';
+  out.innerHTML=`<p class="hint">Result</p><div class="big">${r.html}</div><p class="hint">CFU/mL = ${n} ÷ (${dil} × ${num(ul/1000)} mL)</p>${warn?note(warn):note('Within the usual countable range of 30–300 colonies.')}
+  <p style="margin:12px 0 0"><button type="button" id="copyCfu">Copy result</button></p>`;
+  $('copyCfu').onclick=e=>{const t=`Colonies: ${n}; dilution: 10^-${exp}; volume: ${ul} µL; CFU/mL: ${r.text}`,b=e.target;
+    const fail=()=>{b.outerHTML=`<span class="hint">${esc(t)}</span>`};try{navigator.clipboard.writeText(t).then(()=>b.textContent='Copied',fail)}catch(x){fail()}};
+}
+for(const id of['cfuN','cfuExp','cfuV'])$(id).addEventListener('input',()=>{renderCFU();save()});
+
+/* ---------- learn ---------- */
+const LESSONS={mutate:'Mutation lab',cross:'Genetics cross',growth:'Bacterial growth',quiz:'Quiz'};
+const GENE='ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTTAA';
+const AA3={A:'Ala',R:'Arg',N:'Asn',D:'Asp',C:'Cys',Q:'Gln',E:'Glu',G:'Gly',H:'His',I:'Ile',L:'Leu',K:'Lys',M:'Met',F:'Phe',P:'Pro',S:'Ser',T:'Thr',W:'Trp',Y:'Tyr',V:'Val',X:'?','*':'Stop'};
+const KIND={none:['No change yet','Tap a base, then change it, insert before it or delete it.'],silent:['Silent','The DNA changed but the protein is the same, usually because several codons mean the same amino acid.'],missense:['Missense','One amino acid was swapped for another.'],nonsense:['Nonsense','A stop codon appeared early, so the protein is cut short.'],frameshift:['Frameshift','The number of bases added or removed cannot be divided by three, so later codons are read differently.'],'in-frame insertion':['In-frame insertion','Whole codons were added.'],'in-frame deletion':['In-frame deletion','Whole codons were removed.'],'start lost':['Start lost','The ATG start is gone, so this protein may not be made.'],'stop lost':['Stop lost','The stop codon is gone, so the ribosome reads on.']};
+const GUESS=['silent','missense','nonsense','frameshift'];
+const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const SICKLE=GENE.slice(0,19)+'T'+GENE.slice(20);
+const newMut=()=>({seq:GENE,sel:null,game:false,answer:null,right:0,tries:0});
+function randomMutation(type){
+  for(let n=0;n<999;n++){
+    const i=3+(Math.random()*(GENE.length-(type==='frameshift'?9:3))|0),b=pick([...'ACGT']);
+    const s=type==='frameshift'?(Math.random()<.5?GENE.slice(0,i)+GENE.slice(i+1):GENE.slice(0,i)+b+GENE.slice(i)):GENE.slice(0,i)+b+GENE.slice(i+1);
+    if(mutationType(GENE,s)===type)return s;
+  }
+  return GENE;
+}
+const chips=(p,other)=>`<div class="aas">${[...p].map((a,i)=>`<span class="${other&&other[i]!==a?'diff':''}">${AA3[a]}</span>`).join('')}</div>`;
+function mutateView(){
+  const m=S.mut??=newMut(),type=mutationType(GENE,m.seq),codons=m.seq.match(/.{1,3}/g)||[],same=m.seq.length===GENE.length;
+  let i=0;
+  const dna=codons.map(c=>`<span class="codon">${[...c].map(b=>{const n=i++;return`<button type="button" data-base="${n}" class="${b}${m.sel===n?' sel':''}${same&&GENE[n]!==b?' chg':''}" aria-label="Base ${n+1}: ${b}">${b}</button>`}).join('')}<small>${c.length===3?AA3[translate(c,0)]:'–'}</small></span>`).join('');
+  const orig=protein(GENE),now=protein(m.seq),hidden=m.game&&!m.answer;
+  return`<h2>Mutation lab</h2><p class="hint">${m.game?'A random mutation was made. What kind is it?':'The first 12 codons of the human β-globin gene, with a stop added. Tap a base to change it.'}</p>
+  <div class="codons">${dna}</div>
+  ${m.game?'':`<div class="tools"><span class="lab">Change to</span>${[...'ACGT'].map(b=>`<button type="button" data-set="${b}">${b}</button>`).join('')}<span class="lab">Insert</span>${[...'ACGT'].map(b=>`<button type="button" data-ins="${b}" aria-label="Insert ${b}"${m.sel===0?' disabled':''}>+${b}</button>`).join('')}<button type="button" data-m="del">Delete</button></div>`}
+  <p class="lab">Original protein</p>${chips(orig)}<p class="lab">Protein now</p>${type==='start lost'?'<p class="hint">None from this start.</p>':chips(now,orig)}
+  ${hidden?`<div class="tools">${GUESS.map(t=>`<button type="button" data-guess="${t}">${KIND[t][0]}</button>`).join('')}</div>`:`${m.game?note((m.answer===type?'<b>Correct.</b> ':`<b>Not quite.</b> You chose ${KIND[m.answer][0].toLowerCase()}. `)+'It is <b>'+KIND[type][0].toLowerCase()+'</b>.',m.answer!==type):''}${note('<b>'+KIND[type][0]+'.</b> '+KIND[type][1])}${m.seq===SICKLE?note('This is the sickle-cell change: GAG becomes GTG, so glutamic acid becomes valine. It is called Glu6Val, counting without the first Met.'):''}`}
+  ${m.tries?`<p class="hint" style="margin-top:8px">Guess game score: ${m.right} of ${m.tries}</p>`:''}
+  <div class="tools" style="margin-top:12px"><button type="button" data-m="game">${m.game?'Next one':'Play the guess game'}</button><button type="button" data-m="sickle">Show the sickle-cell change</button><button type="button" data-m="reset">Reset gene</button></div>`;
+}
+const GENOS={one:[['AA','Aa','aa']],two:[['AA','Aa','aa'],['BB','Bb','bb']],blood:[['AA','AO','BB','BO','AB','OO'],['DD','Dd','dd']]};
+const PARENTS={one:[['Aa'],['Aa']],two:[['Aa','Bb'],['Aa','Bb']],blood:[['AO','Dd'],['BO','Dd']]};
+const newCross=mode=>({mode,p:PARENTS[mode].map(x=>[...x]),sim:null});
+const phenoName=(mode,p)=>mode==='one'?(p==='aa'?'Recessive (aa)':'Dominant (A_)'):p;
+function crossView(){
+  const c=S.cross??=newCross('one'),r=punnett(c.mode,c.p[0],c.p[1]),kinds=Object.keys(r.odds).sort((a,b)=>r.odds[b]-r.odds[a]);
+  const cls=p=>'t'+kinds.indexOf(p)%8,pct=x=>num(+(x*100).toFixed(2))+'%';
+  const parent=k=>`<div><p class="lab">Parent ${k+1}</p><div class="tools">${GENOS[c.mode].map((list,g)=>`<select aria-label="Parent ${k+1} gene ${g+1}" data-par="${k}" data-gene="${g}" style="width:auto">${list.map(x=>`<option${c.p[k][g]===x?' selected':''}>${x}</option>`).join('')}</select>`).join('')}</div></div>`;
+  return`<h2>Genetics cross</h2><div class="tools">${[['one','One gene'],['two','Two genes'],['blood','Blood group']].map(([k,t])=>`<button type="button" data-mode2="${k}" aria-pressed="${c.mode===k}">${t}</button>`).join('')}</div>
+  <p class="hint">${c.mode==='blood'?'Choose each parent’s ABO alleles and Rh alleles (D is positive, d is negative).':'A capital letter is the dominant allele.'}</p>
+  <div class="two">${parent(0)}${parent(1)}</div>
+  <div class="scroll"><table class="pun"><tr><th>Gametes</th>${r.g2.map(g=>`<th>${g}</th>`).join('')}</tr>${r.cells.map((row,i)=>`<tr><th>${r.g1[i]}</th>${row.map(x=>`<td class="${cls(x.pheno)}">${x.geno}<br><b>${x.pheno}</b></td>`).join('')}</tr>`).join('')}</table></div>
+  <p class="lab" style="margin-top:12px">Chance for each child</p>${kinds.map(k=>`<div class="bar"><span>${phenoName(c.mode,k)}</span><span><i style="width:${r.odds[k]*100}%"></i></span><span>${pct(r.odds[k])}</span></div>`).join('')}
+  <div class="tools" style="margin-top:12px"><button type="button" data-m="sim">Simulate 40 children</button></div>
+  ${c.sim?`<div class="scroll"><table><tr><th>Appearance</th><th>Born in this run</th><th>Expected on average</th></tr>${kinds.map(k=>`<tr><td>${phenoName(c.mode,k)}</td><td>${c.sim[k]||0}</td><td>${num(+(r.odds[k]*40).toFixed(1))}</td></tr>`).join('')}</table></div><p class="hint" style="margin-top:8px">Chance makes each run differ. Run it again to compare.</p>`:''}
+  ${c.mode==='blood'?note('For learning only. Rare exceptions such as the Bombay phenotype exist, so never use this to judge who a child’s parents are.'):''}`;
+}
+/* growth simulator */
+const newGrow=()=>({g:20,lag:60,n0:1000,k:1e9,t:240,cn0:1000,cnt:64000,ct:120});
+const SPOTS=Array.from({length:420},(_,i)=>{const r=104*Math.sqrt((i*.754877)%1),a=i*2.399963;return[110+r*Math.cos(a),110+r*Math.sin(a)]});
+let playing=0;
+function stopPlay(){clearInterval(playing);playing=0}
+const power=x=>{const e=Math.floor(Math.log10(x)),m=(x/10**e).toFixed(1);return`${m} × 10<sup>${e}</sup>`};
+const clockH=t=>`${Math.floor(t/60)} h ${String(Math.round(t%60)).padStart(2,'0')} min`;
+function growthView(){
+  const s=S.grow??=newGrow(),sel=(id,label,list,cur)=>`<label>${label}<select id="${id}">${list.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  return`<h2>Bacterial growth</h2><div class="tools"><button type="button" data-preset="20">E. coli, about 20 min</button><button type="button" data-preset="90">Baker’s yeast, about 90 min</button></div>
+  <div class="two"><label>Doubling time: <b id="gGv">${s.g} min</b><input id="gG" type="range" min="15" max="180" step="5" value="${s.g}"></label><label>Lag time: <b id="gLv">${s.lag} min</b><input id="gL" type="range" min="0" max="180" step="10" value="${s.lag}"></label>
+  ${sel('gN','Starting cells',[[100,'100'],[1000,'1,000'],[10000,'10,000']],s.n0)}${sel('gK','Most the medium can hold',[[1e8,'100 million'],[1e9,'1 billion'],[1e10,'10 billion']],s.k)}</div>
+  <p id="gRead" role="status"></p><svg id="chart" viewBox="0 0 520 260" height="260" role="img" aria-label="Cell number over ten hours, on a logarithmic scale"></svg>
+  <label>Time<input id="gT" type="range" min="0" max="600" step="5" value="${s.t}"></label>
+  <div class="tools"><button type="button" class="primary" data-m="play">▶ Play</button></div>
+  <canvas id="dish" width="220" height="220" aria-hidden="true"></canvas><p class="hint" style="text-align:center">The dots picture growth on a log scale. They are not real colonies.</p>
+  <details><summary>Show the numbers</summary><div id="gTable"></div></details>
+  ${note('A simple model: lag, then logistic growth. Real cultures later die off, which is not shown.')}
+  <div class="method"><h3>Generation time from your own counts</h3><div class="two"><label>Cells at start<input id="cn0" type="number" min="0" value="${s.cn0}"></label><label>Cells at end<input id="cnt" type="number" min="0" value="${s.cnt}"></label></div><label style="max-width:220px">Minutes between them (exponential phase)<input id="ct" type="number" min="0" value="${s.ct}"></label><p id="gen"></p></div>`;
+}
+function drawGrowth(){
+  const s=S.grow,y0=Math.floor(Math.log10(s.n0)),y1=Math.ceil(Math.log10(s.k)),W=$('chart').clientWidth||520,X=t=>44+t/600*(W-64),Y=n=>224-(Math.log10(n)-y0)/(y1-y0)*210,n=cellsAt(s.t,s);
+  let g='';
+  $('chart').setAttribute('viewBox',`0 0 ${W} 260`);
+  for(let e=y0;e<=y1;e++)g+=`<line x1="44" x2="${W-20}" y1="${Y(10**e)}" y2="${Y(10**e)}" stroke="var(--line)"/><text x="38" y="${Y(10**e)+4}" text-anchor="end">10<tspan dy="-5" font-size="9">${e}</tspan></text>`;
+  for(let t=0;t<=600;t+=120)g+=`<text x="${X(t)}" y="242" text-anchor="middle">${t/60} h</text>`;
+  const path=Array.from({length:121},(_,i)=>`${i?'L':'M'}${X(i*5).toFixed(1)} ${Y(cellsAt(i*5,s)).toFixed(1)}`).join('');
+  $('chart').innerHTML=g+`<text x="${(W+24)/2}" y="258" text-anchor="middle">time</text><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/><line x1="${X(s.t)}" x2="${X(s.t)}" y1="14" y2="224" stroke="var(--mute)" stroke-dasharray="4 4"/><circle cx="${X(s.t)}" cy="${Y(n)}" r="6" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`;
+  const phase=s.t<=s.lag?'Lag phase: adjusting, not yet dividing':n>.9*s.k?'Stationary phase: food or space has run out':n>.5*s.k?'Slowing down':'Exponential phase: doubling steadily';
+  $('gRead').innerHTML=`<span class="big">${power(n)}</span> cells at ${clockH(s.t)}<br><span class="hint">${phase}</span>`;
+  const c=$('dish').getContext('2d'),dots=Math.round(6+414*Math.max(0,Math.log10(n/s.n0))/Math.log10(s.k/s.n0));
+  c.clearRect(0,0,220,220);c.fillStyle='#d9b574';c.beginPath();c.arc(110,110,109,0,7);c.fill();c.fillStyle='#fbf3da';c.strokeStyle='#8a6a2e';
+  for(const[x,y]of SPOTS.slice(0,dots)){c.beginPath();c.arc(x,y,3.6,0,7);c.fill();c.stroke()}
+  $('gTable').innerHTML=`<div class="scroll"><table><tr><th>Hour</th><th>Cells</th></tr>${Array.from({length:11},(_,i)=>`<tr><td>${i}</td><td>${power(cellsAt(i*60,s))}</td></tr>`).join('')}</table></div>`;
+  const d=doublingTime(s.cn0,s.cnt,s.ct);
+  $('gen').innerHTML=d?`Generation time: <b>${num(+d.toFixed(1))} min</b> (${num(+Math.log2(s.cnt/s.cn0).toFixed(2))} generations)`:'Enter a larger end count than start count, and a time above zero.';
+}
+/* quiz: the first option is the right one */
+const QUIZ=[
+['Which base pairs with adenine in DNA?',['Thymine','Guanine','Cytosine','Uracil'],'A pairs with T by two hydrogen bonds. In RNA, A pairs with U.'],
+['Which codon usually starts translation?',['AUG','UAA','UGA','GAU'],'AUG codes for methionine and marks the start.'],
+['After Gram staining, Gram-positive bacteria look…',['Purple','Pink','Green','Colourless'],'Their thick peptidoglycan holds the crystal violet and iodine complex.'],
+['What does iodine do in the Gram stain?',['Acts as a mordant','Removes the colour','Counterstains','Kills spores only'],'Iodine forms a large complex with crystal violet.'],
+['In gel electrophoresis, DNA moves towards the…',['Positive electrode','Negative electrode','Top of the well','Centre of the gel'],'The phosphate backbone makes DNA negatively charged.'],
+['Which DNA fragment travels farthest in an agarose gel?',['The smallest','The largest','The one richest in G','All travel equally'],'Small fragments pass through the pores more easily.'],
+['What is the order of one PCR cycle?',['Denature, anneal, extend','Anneal, denature, extend','Extend, anneal, denature','Denature, extend, anneal'],'Strands separate, primers bind, then polymerase copies.'],
+['Why is Taq polymerase used in PCR?',['It survives high temperatures','It needs no primers','It makes no errors','It cuts DNA'],'It comes from the heat-loving bacterium Thermus aquaticus.'],
+['Where does translation happen?',['Ribosome','Nucleus','Golgi body','Lysosome'],'Ribosomes join amino acids in the order given by mRNA.'],
+['Which molecule brings amino acids to the ribosome?',['tRNA','mRNA','rRNA','DNA'],'Each tRNA has an anticodon that reads the mRNA.'],
+['Which enzyme joins Okazaki fragments?',['DNA ligase','Helicase','Primase','Amylase'],'Ligase seals the gaps in the lagging strand.'],
+['Which cell has no membrane-bound nucleus?',['A bacterium','A yeast cell','A leaf cell','A liver cell'],'Bacteria are prokaryotes.'],
+['What do restriction enzymes do?',['Cut DNA at specific sequences','Join amino acids','Copy RNA into DNA','Digest cell walls'],'For example, EcoRI cuts within GAATTC.'],
+['For a cross of Aa × Aa, the chance of an aa child is…',['25%','50%','75%','0%'],'The four equally likely results are AA, Aa, Aa and aa.'],
+['Parents with blood groups AB and O can have children of group…',['A or B','AB or O','O only','AB only'],'Each child gets A or B from one parent and O from the other, apart from rare exceptions.'],
+['Three 1:10 dilutions in series give…',['1:1,000','1:30','1:100','1:10,000'],'Multiply the factors: 10 × 10 × 10.'],
+['45 colonies grow from 0.1 mL of a 10⁻⁴ dilution. CFU/mL is…',['4.5 × 10⁶','4.5 × 10⁵','4.5 × 10⁴','4.5 × 10³'],'45 ÷ (10⁻⁴ × 0.1) = 4.5 × 10⁶.'],
+['How much NaCl is in one litre of a 1 M solution?',['58.44 g','1 g','5.844 g','100 g'],'Molarity × molecular weight × volume.'],
+['A silent mutation…',['Does not change the amino acid','Stops translation early','Shifts the reading frame','Removes a chromosome'],'Several codons can specify the same amino acid.'],
+['In the exponential phase, a bacterial population…',['Doubles at a steady rate','Stays the same size','Mostly dies','Grows by a fixed number each hour'],'Each generation time doubles the number of cells.']];
+const newQuiz=()=>({set:shuffle(QUIZ.map((_,i)=>i)).slice(0,10).map(q=>[q,shuffle([0,1,2,3])]),i:0,picked:null,score:0});
+function quizView(){
+  const z=S.quiz??=newQuiz();
+  if(z.i>=z.set.length)return`<h2>Quiz</h2><p class="hint">Your score</p><div class="big">${z.score} of ${z.set.length}</div><p>${z.score>=8?'Strong result.':'Try again: the questions are picked at random.'}</p><button type="button" class="primary" data-m="again">Play again</button>`;
+  const[q,order]=z.set[z.i],[text,options,why]=QUIZ[q],done=z.picked!==null;
+  return`<h2>Quiz</h2><p class="hint">Question ${z.i+1} of ${z.set.length} · score ${z.score}</p><p><b>${text}</b></p>
+  ${order.map(o=>`<button type="button" class="opt${done&&o===0?' right':''}${done&&z.picked===o&&o!==0?' wrong':''}" data-opt="${o}" ${done?'disabled':''}>${done&&o===0?'✓ ':done&&z.picked===o?'✕ ':''}${options[o]}</button>`).join('')}
+  ${done?`${note(`<b>${z.picked===0?'Correct.':'Not quite.'}</b> ${why}`,z.picked!==0)}<p style="margin-top:12px"><button type="button" class="primary" data-m="next">${z.i+1<z.set.length?'Next question':'See my score'}</button></p>`:''}`;
+}
+function renderLesson(){
+  stopPlay();if(!LESSONS[S.learn])S.learn='mutate';
+  $('learnPick').innerHTML=Object.entries(LESSONS).map(([k,v])=>`<button type="button" data-l="${k}" aria-pressed="${k===S.learn}">${v}</button>`).join('');
+  $('lesson').innerHTML={mutate:mutateView,cross:crossView,growth:growthView,quiz:quizView}[S.learn]();
+  if(S.learn==='growth')drawGrowth();
+}
+$('learnPick').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){S.learn=b.dataset.l;renderLesson();save()}});
+$('lesson').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,m=S.mut,c=S.cross,s=S.grow,z=S.quiz;
+  if(S.learn==='mutate'){
+    if(d.base!==undefined){if(!m.game)m.sel=+d.base}
+    else if(d.set||d.ins||d.m==='del'){
+      if(d.ins&&m.sel===0)return;
+      if(m.sel===null||m.sel>=m.seq.length)return;const i=m.sel,q=m.seq;
+      m.seq=d.set?q.slice(0,i)+d.set+q.slice(i+1):d.ins?(q.length<90?q.slice(0,i)+d.ins+q.slice(i):q):q.slice(0,i)+q.slice(i+1);
+    }
+    else if(d.guess){m.answer=d.guess;m.tries++;if(d.guess===mutationType(GENE,m.seq))m.right++}
+    else if(d.m==='game'){m.game=true;m.answer=null;m.sel=null;m.seq=randomMutation(pick(GUESS))}
+    else if(d.m==='sickle'){m.game=false;m.sel=19;m.seq=SICKLE}
+    else if(d.m==='reset'){m.game=false;m.sel=null;m.seq=GENE}
+  }else if(S.learn==='cross'){
+    if(d.mode2)S.cross=newCross(d.mode2);
+    else if(d.m==='sim'){const all=punnett(c.mode,c.p[0],c.p[1]).cells.flat();c.sim={};for(let i=0;i<40;i++){const k=pick(all).pheno;c.sim[k]=(c.sim[k]||0)+1}}
+  }else if(S.learn==='growth'){
+    if(d.preset){s.g=+d.preset}
+    else if(d.m==='play'){
+      if(playing){stopPlay();b.textContent='▶ Play';return}
+      if(s.t>=600)s.t=0;b.textContent='Pause';
+      playing=setInterval(()=>{if(S.tab!=='learn'){stopPlay();b.textContent='▶ Play';return}s.t=Math.min(600,s.t+5);$('gT').value=s.t;drawGrowth();if(s.t>=600){stopPlay();b.textContent='▶ Play'}},60);return;
+    }else return;
+  }else if(S.learn==='quiz'){
+    if(d.opt!==undefined&&z.picked===null){z.picked=+d.opt;if(z.picked===0)z.score++}
+    else if(d.m==='next'){z.i++;z.picked=null}
+    else if(d.m==='again')S.quiz=newQuiz();
+  }
+  renderLesson();save();
+});
+function scrub(e){
+  const svg=e.target.closest('#chart');if(!svg||playing)return;
+  const r=svg.getBoundingClientRect(),x=e.clientX-r.left;
+  S.grow.t=Math.max(0,Math.min(600,Math.round((x-44)/(r.width-64)*120)*5));$('gT').value=S.grow.t;drawGrowth();
+}
+addEventListener('resize',()=>{if(S.tab==='learn'&&S.learn==='growth'&&$('chart'))drawGrowth()});
+$('lesson').addEventListener('pointermove',scrub);$('lesson').addEventListener('pointerdown',scrub);
+$('lesson').addEventListener('change',e=>{const d=e.target.dataset;if(d.par!==undefined){S.cross.p[+d.par][+d.gene]=e.target.value;S.cross.sim=null;renderLesson();save()}});
+$('lesson').addEventListener('input',e=>{
+  if(S.learn!=='growth')return;const map={gG:'g',gL:'lag',gN:'n0',gK:'k',gT:'t',cn0:'cn0',cnt:'cnt',ct:'ct'},k=map[e.target.id];if(!k)return;
+  S.grow[k]=+e.target.value;$('gGv').textContent=S.grow.g+' min';$('gLv').textContent=S.grow.lag+' min';drawGrowth();save();
+});
+
+/* ---------- smart box ---------- */
+const EXAMPLES=['250 mL 0.5 M NaCl','10x to 1x 500 mL','serial 1:10 6 tubes','AGCGGATAACAATTTCACACAGG','PCR 12 reactions','150 colonies 10^-5 100 µL','blood group cross','mutation lab','quiz','timer 5 min'];
+$('chips').innerHTML=EXAMPLES.map(x=>`<button type="button">${x}</button>`).join('');
+const put=(id,v)=>$(id).value=v;
+function run(q){
+  const r=parseQuery(q);if(!r)return;let msg='';
+  if(r.type==='error')msg=r.msg;
+  if(r.type==='timer'){startTimer(r.seconds,'Timer');msg=r.seconds>0?`Started a ${clock(r.seconds)} timer. It is at the bottom of the screen.`:'The timer needs a time above zero.'}
+  if(r.type==='dna'){put('seq',r.seq);renderDNA();show('dna');msg='Read it as a sequence. Results are below.'}
+  if(r.type==='solution'){const c=findChem(r.chem);put('chem',r.chem);fillMW();if(r.conc){put('concU',r.conc.u);put('conc',r.conc.v)}if(r.vol){put('vol',r.vol.v);put('volU',r.vol.u)}renderSolution();show('solution');msg=`Solution of ${c.name}: ${$('conc').value} ${$('concU').value} in ${$('vol').value} ${$('volU').value}.`}
+  if(r.type==='dilution'){put('c1',r.c1.v);put('c1U',r.c1.u);put('c2',r.c2.v);put('c2U',r.c2.u);put('v1','');if(r.v2){put('v2',r.v2.v);put('v2U',r.v2.u)}renderDilution();show('dilution');msg=`Dilution from ${r.c1.v} ${r.c1.u} to ${r.c2.v} ${r.c2.u}, final volume ${$('v2').value} ${$('v2U').value}.`}
+  if(r.type==='serial'){put('sF',r.factor);put('sN',r.tubes);renderSerial();show('dilution');msg=`Serial dilution 1:${r.factor} over ${r.tubes} tubes, shown under “Dilute a stock”.`;$('serOut').scrollIntoView({block:'nearest'})}
+  if(r.type==='protocol'){S.proto=r.id;if(r.n>=1&&r.n<=500)S.n=r.n;renderProto();show('protocols');msg=`Opened ${P[r.id].name}.`}
+  if(r.type==='colony'){show('colonies');if(r.exp!==null&&r.exp<=10)put('cfuExp',r.exp);if(r.vol)put('cfuV',r.vol);if(r.count!==null)put('cfuN',r.count);renderCFU();msg=r.count!==null?`Worked out CFU/mL for ${r.count} colonies.`:'Opened the colony counter. Add a photo of your plate.'}
+  if(r.type==='learn'){S.learn=r.id;if(r.id==='cross'&&/blood/i.test(q))S.cross=newCross('blood');show('learn');msg=`Opened ${LESSONS[r.id]}.`}
+  $('heard').textContent=msg;save();
+}
+$('askForm').addEventListener('submit',e=>{e.preventDefault();run($('ask').value)});
+$('chips').addEventListener('click',e=>{if(e.target.tagName==='BUTTON'){put('ask',e.target.textContent);run(e.target.textContent)}});
+
+$('ask').addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if(t&&t.includes('\n')&&parseQuery(t)?.type==='dna'){e.preventDefault();run(t)}});
+
+/* ---------- wiring ---------- */
+const groups=[[['chem','conc','concU','vol','volU','mw','purity'],renderSolution],[['c1','c1U','v1','v1U','c2','c2U','v2','v2U'],renderDilution],[['sF','sN','sV','sC'],renderSerial],[['seq'],renderDNA]];
+groups.forEach(([ids,fn])=>ids.forEach(i=>{const h=()=>{if(i==='chem')fillMW();fn();save()};$(i).addEventListener('input',h);$(i).addEventListener('change',h)}));
+document.querySelector('nav').addEventListener('click',e=>{const t=e.target.dataset.tab;if(t)show(t)});
+addEventListener('hashchange',()=>show(location.hash.slice(1),true));
+function start(data){
+  let saved=data&&data.f?data:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem('biokit'))}catch(e){}}
+  if(saved&&typeof saved==='object'){S={...S,...saved};FIELDS.forEach(i=>{if(typeof S.f?.[i]==='string')$(i).value=S.f[i]})}
+  if(!$('mw').value)fillMW(); /* older versions saved this field empty */
+  renderLib();renderSolution();renderDilution();renderSerial();renderDNA();renderProto();drawTimers();
+  const h=location.hash.slice(1);show(h in COLORS?h:S.tab,true);
+}
+window.claude?.hot?.snapshot(()=>{save();return S});
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
